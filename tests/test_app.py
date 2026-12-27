@@ -130,7 +130,7 @@ def test_ris_export():
 def run_app(question):
     import streamlit as st
     from streamlit.testing.v1 import AppTest
-    st.cache_data.clear()
+    st.cache_resource.clear()
     app = AppTest.from_file(str(APP / "streamlit_app.py"), default_timeout=60).run()
     app.text_input[0].set_value(question)
     app.button[0].click().run()

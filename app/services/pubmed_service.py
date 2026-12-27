@@ -57,7 +57,7 @@ def _request(endpoint: str, params: Dict) -> requests.Response:
         _wait_for_slot()
         try:
             # POST keeps the API key out of URLs and error messages.
-            response = requests.post(BASE_URL + endpoint, data=params, timeout=30)
+            response = requests.post(BASE_URL + endpoint, data=params, timeout=15)
         except requests.exceptions.RequestException as error:
             reason = type(error).__name__
             continue

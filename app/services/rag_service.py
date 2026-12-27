@@ -75,7 +75,7 @@ def _ask_gemini(prompt: str) -> str:
         GEMINI_URL.format(os.getenv("GEMINI_MODEL") or "gemini-3.7-flash"),
         headers={"x-goog-api-key": os.environ["GEMINI_API_KEY"]},
         json={"contents": [{"parts": [{"text": prompt}]}]},
-        timeout=120,
+        timeout=60,
     )
     response.raise_for_status()
     parts = response.json()["candidates"][0]["content"]["parts"]
@@ -91,7 +91,7 @@ def _ask_openrouter(prompt: str) -> str:
             "messages": [{"role": "user", "content": prompt}],
             "temperature": 0.2,
         },
-        timeout=120,
+        timeout=60,
     )
     response.raise_for_status()
     return response.json()["choices"][0]["message"]["content"] or ""

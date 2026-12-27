@@ -38,12 +38,32 @@ from services.citation_service import to_ris
 from services.pubmed_service import PubMedError
 
 
-@st.cache_data(ttl=24 * 3600, max_entries=200, show_spinner=False)
+@st.cache_resource(ttl=24 * 3600)
+def result_cache():
+    """Shared for a day, so repeated questions cost no API calls."""
+    return {}
+
+
 def analyze(query, top_k):
-    """Cached for a day, so repeated questions cost no API calls."""
+    cache = result_cache()
+    if (query, top_k) in cache:
+        return cache[query, top_k]
+
     start = time.time()
-    result = AgentOrchestrator().run(query=query, top_k=top_k)
+    with st.status("Searching PubMed, then reading and reviewing abstracts...", expanded=True) as status:
+        try:
+            result = AgentOrchestrator().run(query, top_k, progress=status.write)
+        except Exception:
+            status.update(label="Search failed", state="error", expanded=False)
+            raise
+        status.update(label="Done", state="complete", expanded=False)
     result["elapsed"] = time.time() - start
+
+    # Do not keep a result whose review failed.
+    if result["review"] and not result["review"]["problem"]:
+        if len(cache) >= 200:
+            cache.clear()
+        cache[query, top_k] = result
     return result
 
 
@@ -77,12 +97,7 @@ if submitted:
         st.warning("Please enter a research question.")
     else:
         try:
-            with st.spinner("Searching PubMed and reading abstracts..."):
-                result = analyze(query, top_k)
-            st.session_state.result = result
-            # Do not keep a result whose review failed.
-            if result["review"] and result["review"]["problem"]:
-                analyze.clear(query, top_k)
+            st.session_state.result = analyze(query, top_k)
         except PubMedError as error:
             st.error(f"{error} This is a connection problem, not an empty result. Try again in a minute.")
 

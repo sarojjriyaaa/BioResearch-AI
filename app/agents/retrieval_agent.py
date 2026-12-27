@@ -23,10 +23,10 @@ class RetrievalAgent:
         """
         Return (papers, search log).
 
-        Raises PubMedError when every search failed, so that "PubMed is down"
-        never looks like "no papers exist".
+        Raises PubMedError when the main search fails, so that "PubMed is down"
+        never looks like "no papers exist". The other searches are extras.
         """
-        pmids, log, last_error = {}, [], None
+        pmids, log = {}, []
 
         for query in queries:
             try:
@@ -34,10 +34,8 @@ class RetrievalAgent:
                 pmids.update(dict.fromkeys(found))
                 log.append({"query": query, "result": f"{len(found)} papers"})
             except PubMedError as error:
-                last_error = error
+                if not log:
+                    raise
                 log.append({"query": query, "result": str(error)})
-
-        if last_error and not pmids:
-            raise last_error
 
         return (parse_articles(fetch_articles(list(pmids))) if pmids else []), log
