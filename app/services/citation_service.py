@@ -47,7 +47,7 @@ def format_reference(paper: Dict) -> str:
     if len(paper["authors"]) > 3:
         authors += ", et al"
     parts = [authors, paper["title"].rstrip("."), f"{paper['journal']} ({paper['year'] or 'n.d.'})"]
-    text = ". ".join(part for part in parts if part)
+    text = ". ".join(part for part in parts if part).replace("?. ", "? ")
     if paper["doi"]:
         text += f". doi:{paper['doi']}"
     return f"{text}. PMID: [{paper['pmid']}]({pubmed_url(paper['pmid'])})"
