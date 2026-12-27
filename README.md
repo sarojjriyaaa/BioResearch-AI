@@ -1,174 +1,59 @@
 # 🧬 BioResearch AI
 
-> AI-powered Biomedical Literature Research Assistant built using RAG (Retrieval-Augmented Generation), FAISS, PubMed, and Google Gemini.
+Ask a biomedical question and get a short literature review in which every cited PMID is checked against the papers that were actually retrieved.
+
+**Live demo:** https://bioresearch-ai.streamlit.app/
 
 ![Python](https://img.shields.io/badge/Python-3.11-blue)
-![Streamlit](https://img.shields.io/badge/Streamlit-Deployed-red)
 ![License](https://img.shields.io/badge/License-MIT-green)
-![Status](https://img.shields.io/badge/Status-Active-success)
 
----
+## What it does
 
-## 🚀 Live Demo
+1. **Plans** three PubMed searches: general, strong evidence (trials and meta-analyses), and reviews
+2. **Retrieves** papers by relevance, within NCBI's rate limits
+3. **Filters** out duplicates, papers without abstracts, and retracted papers
+4. **Ranks** abstracts by meaning with sentence embeddings and FAISS
+5. **Reviews** them with Gemini or OpenRouter, using only the retrieved abstracts
+6. **Checks** every cited PMID and flags any that was not retrieved
 
-👉 **Try the application here**
-(https://bioresearch-ai.streamlit.app/)
+You also get an evidence table with study types, and exports to Markdown, CSV and RIS (Zotero, Mendeley, EndNote).
 
----
+If no AI model is available, the app shows the authors' own conclusions instead of failing.
 
-# Overview
+## Limits
 
-BioResearch AI is an AI-powered biomedical literature assistant that automatically retrieves scientific publications from PubMed, performs semantic search using FAISS embeddings, and generates structured literature reviews using Google's Gemini model.
+- It reads abstracts, not full papers.
+- The citation check proves that a paper was retrieved, not that it supports the sentence. Open the paper to confirm.
+- It is a fast starting point, not a systematic review, and not medical advice.
 
-Instead of manually reading dozens of research papers, researchers can ask a biological question and receive an evidence-based literature review in seconds.
-
----
-
-# Features
-
-✅ PubMed Literature Retrieval
-
-✅ Semantic Search using Sentence Transformers
-
-✅ FAISS Vector Database
-
-✅ Retrieval-Augmented Generation (RAG)
-
-✅ AI Literature Review Generation
-
-✅ Biological Research Assistant
-
----
-
-# Project Architecture
-
-```
-
-User Query
-│
-▼
-PubMed Search
-│
-▼
-Paper Collection
-│
-▼
-Sentence Embeddings
-│
-▼
-FAISS Vector Search
-│
-▼
-Relevant Papers
-│
-▼
-Gemini AI
-│
-▼
-Structured Literature Review
-
-```
-
----
-
-# Tech Stack
-
-- Python
-- Streamlit
-- PubMed API
-- Sentence Transformers
-- FAISS
-- Google Gemini
-- NumPy
-
----
-
-# Folder Structure
-
-```
-
-BioResearch-AI
-│
-├── app
-│ ├── agents
-│ ├── services
-│ ├── utils
-│ ├── streamlit_app.py
-│ └── main.py
-│
-├── data
-│ ├── raw
-│ └── processed
-│
-├── README.md
-├── requirements.txt
-└── LICENSE
-
-```
-
----
-
-# Installation
+## Run it
 
 ```bash
 git clone https://github.com/sarojjriyaaa/BioResearch-AI.git
-
 cd BioResearch-AI
-
 pip install -r requirements.txt
-
 streamlit run app/streamlit_app.py
 ```
 
----
+Command line: `python app/main.py "DNMT1 inhibitors in colorectal cancer"`
 
-# Example Query
+Tests: `pip install pytest && pytest`
 
-```
-DNMT1 inhibitors in colorectal cancer
-HIV-1 protease drug discovery
-```
+## Settings
 
----
+Put these in a `.env` file locally, or in **Settings > Secrets** on Streamlit Cloud. All are optional.
 
-# Example Output
+| Name | Purpose |
+|---|---|
+| `GEMINI_API_KEY` | Writes the review. Used first when set. |
+| `GEMINI_MODEL` | Default `gemini-3.7-flash` |
+| `OPENROUTER_API_KEY` | Backup writer |
+| `OPENROUTER_MODEL` | Default `openrouter/free` |
+| `NCBI_API_KEY` | Raises the PubMed limit from 3 to 10 requests per second |
+| `NCBI_EMAIL` | Lets NCBI contact you about usage |
 
-The application generates:
+## Author
 
-- Overview
-- Major Findings
-- Biological Mechanisms
-- Important Genes
-- Important Drugs
-- Contradictory Evidence
-- Research Gaps
-- Future Directions
-- References (PMIDs)
-
----
-
-# Future Improvements
-
-- Multi-Agent Research System
-- PDF Literature Review Export
-- Chat History
-- ChromaDB Support
-- Citation Network Visualization
-- Paper Recommendation Engine
-- Full-text Paper Retrieval (PMC)
-
----
-
-# Author
-
-**Riya Saroj**
-
-B.Tech Biotechnology
-
-Interested in Computational Biology • Bioinformatics • AI for Healthcare
-
----
-
-# License
+**Riya Saroj**, B.Tech Biotechnology. Interested in computational biology, bioinformatics and AI for healthcare.
 
 MIT License
