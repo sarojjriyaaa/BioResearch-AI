@@ -1,103 +1,50 @@
 """
 embedding_service.py
 
-Creates vector embeddings and manages the FAISS vector database.
+Creates vector embeddings and searches them with FAISS.
 
 Author: Riya Saroj
 Project: BioResearch AI
 """
 
-import json
-from pathlib import Path
-from typing import List, Dict
+from functools import lru_cache
+from typing import Dict, List
 
 import faiss
 import numpy as np
-from sentence_transformers import SentenceTransformer
 
 
+@lru_cache(maxsize=1)
 def load_embedding_model():
+    """Loaded once per server, not once per click."""
+    from sentence_transformers import SentenceTransformer
+
     return SentenceTransformer("all-MiniLM-L6-v2")
 
 
-def load_papers(json_path: Path) -> List[Dict]:
-    with open(json_path, "r", encoding="utf-8") as f:
-        return json.load(f)
-
-
-def create_embeddings(
-    papers,
-    model
-):
-    texts = []
-    valid_papers = []
-
-    for paper in papers:
-
-        title = paper.get("title", "")
-        abstract = paper.get("abstract", "")
-
-        if not title and not abstract:
-            continue
-
-        texts.append(f"{title}\n\n{abstract}")
-        valid_papers.append(paper)
-
-    if len(texts) == 0:
-        return np.empty((0, 384), dtype=np.float32), []
-
-    embeddings = model.encode(
-        texts,
-        convert_to_numpy=True,
-        show_progress_bar=False
+def embed(texts: List[str], model) -> np.ndarray:
+    vectors = np.array(
+        model.encode(texts, convert_to_numpy=True, show_progress_bar=False),
+        dtype=np.float32,
     )
-
-    embeddings = np.asarray(
-        embeddings,
-        dtype=np.float32
-    )
-
-    if embeddings.ndim == 1:
-        embeddings = embeddings.reshape(1, -1)
-
-    return embeddings.astype(np.float32), valid_papers
+    faiss.normalize_L2(vectors)
+    return vectors
 
 
-def build_faiss_index(embeddings):
+def rank_papers(query: str, papers: List[Dict], top_k: int, model) -> List[Dict]:
+    """Papers closest in meaning to the query, with a cosine similarity score."""
+    if not papers:
+        return []
 
-    if embeddings.shape[0] == 0:
-        raise ValueError("No embeddings generated.")
-    
-    dimension = embeddings.shape[1]
+    vectors = embed([f"{p['title']}\n\n{p['abstract']}" for p in papers], model)
+    index = faiss.IndexFlatIP(vectors.shape[1])
+    index.add(vectors)
 
-    index = faiss.IndexFlatL2(dimension)
+    # Asking FAISS for more results than exist makes it return index -1,
+    # which would silently repeat the last paper.
+    scores, positions = index.search(embed([query], model), min(top_k, len(papers)))
 
-    index.add(embeddings)
-
-    return index
-
-
-def semantic_search(
-    query: str,
-    model,
-    index,
-    papers,
-    top_k: int = 5
-):
-
-    query_embedding = model.encode(
-        [query],
-        convert_to_numpy=True
-    ).astype(np.float32)
-
-    distances, indices = index.search(
-        query_embedding,
-        top_k
-    )
-
-    results = []
-
-    for idx in indices[0]:
-        results.append(papers[idx])
-
-    return results
+    return [
+        {**papers[position], "similarity": round(float(score), 3)}
+        for score, position in zip(scores[0], positions[0])
+    ]

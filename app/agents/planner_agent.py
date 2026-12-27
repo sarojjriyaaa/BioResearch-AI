@@ -1,13 +1,27 @@
 """
 planner_agent.py
 
-Research Planning Agent
+Turns a research question into PubMed searches.
 
 Author: Riya Saroj
 Project: BioResearch AI
 """
 
-from typing import Dict, List
+import re
+from typing import Dict
+
+# Words that narrow a PubMed search without adding meaning.
+FILLER = set("""
+a an and are as at be been by can cause causes could did do does effect effects
+for from has have how i improve improves in increase increases influence into is
+it its of on or reduce reduces role should that the their there these this to
+was were what when where which who why will with would you affect affects help
+helps work works tell me about explain
+""".split())
+
+STRONG_EVIDENCE = (
+    "(meta-analysis[pt] OR systematic review[pt] OR randomized controlled trial[pt])"
+)
 
 
 class ResearchPlannerAgent:
@@ -16,39 +30,19 @@ class ResearchPlannerAgent:
 
         query = query.strip()
 
-        keywords = [
-            query,
-            f"{query} genetics",
-            f"{query} biomarkers",
-            f"{query} treatment",
-            f"{query} molecular mechanisms",
-            f"{query} drug therapy",
-            f"{query} pathways",
-            f"{query} disease mechanisms"
-        ]
-
-        search_queries = [
-            query,
-            f"{query} insulin resistance",
-            f"{query} biomarkers",
-            f"{query} genomics",
-            f"{query} transcriptomics",
-            f"{query} therapeutic targets",
-            f"{query} signaling pathways"
-        ]
+        # Leave hand-written PubMed syntax alone.
+        if re.search(r'["\[\]]|\b(AND|OR|NOT)\b', query):
+            topic = query
+        else:
+            words = re.sub(r"[?!.,;:()]+(?=\s|$)|(?<!\S)\(", " ", query).split()
+            kept = [w for w in words if w.lower() not in FILLER or (w.isupper() and len(w) > 1)]
+            topic = " ".join(kept) or query
 
         return {
-
             "main_topic": query,
-
-            "keywords": keywords,
-
-            "queries": search_queries,
-
-            "synonyms": [
-                query,
-                query.lower(),
-                query.upper()
-            ]
-
+            "queries": [
+                topic,
+                f"({topic}) AND {STRONG_EVIDENCE}",
+                f"({topic}) AND review[pt]",
+            ],
         }

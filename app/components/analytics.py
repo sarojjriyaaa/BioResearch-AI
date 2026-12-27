@@ -1,65 +1,32 @@
-import streamlit as st
 import pandas as pd
+import streamlit as st
 
 
-def render_analytics(visuals):
+def _bars(title, counts, sort_by_count=True):
 
-    st.subheader("📊 Research Analytics")
+    if not counts:
+        return
 
-    years = visuals.get("years", {})
+    st.markdown(f"### {title}")
+    data = pd.Series(counts, name="Papers")
+    data = data.sort_values() if sort_by_count else data.sort_index()
+    st.bar_chart(data, horizontal=sort_by_count)
 
-    if years:
 
-        st.markdown("### Publication Trend")
+def render_analytics(visuals, total):
 
-        df = pd.DataFrame({
+    st.caption(
+        f"Based on the {total} usable papers this search retrieved, "
+        "not on everything in PubMed."
+    )
 
-            "Year": list(years.keys()),
-            "Count": list(years.values())
+    _bars("Papers by year", visuals["years"], sort_by_count=False)
+    _bars("Study types", visuals["study_types"])
+    _bars("Top journals", visuals["journals"])
 
-        }).sort_values("Year")
-
-        st.line_chart(df.set_index("Year"))
-
-    journals = visuals.get("journals", {})
-
-    if journals:
-
-        st.markdown("### Top Journals")
-
-        journal_df = pd.DataFrame({
-
-            "Journal": list(journals.keys()),
-            "Publications": list(journals.values())
-
-        }).sort_values("Publications", ascending=False)
-
-        st.bar_chart(journal_df.set_index("Journal"))
-
-    authors = visuals.get("authors", [])
-
-    if authors:
-
-        st.markdown("### Top Authors")
-
+    if visuals["authors"]:
+        st.markdown("### Most frequent authors")
         st.dataframe(
-            pd.DataFrame(
-                authors,
-                columns=["Author", "Papers"]
-            ),
-            use_container_width=True
-        )
-
-    keywords = visuals.get("keywords", [])
-
-    if keywords:
-
-        st.markdown("### Frequent Keywords")
-
-        st.dataframe(
-            pd.DataFrame(
-                keywords,
-                columns=["Keyword", "Frequency"]
-            ),
-            use_container_width=True
+            pd.DataFrame(visuals["authors"], columns=["Author", "Papers"]),
+            hide_index=True,
         )

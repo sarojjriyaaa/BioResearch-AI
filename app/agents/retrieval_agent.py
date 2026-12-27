@@ -7,43 +7,37 @@ Author: Riya Saroj
 Project: BioResearch AI
 """
 
-from typing import List
+from typing import Dict, List, Tuple
 
 from services.pubmed_service import (
-    search_pubmed,
+    PubMedError,
     fetch_articles,
-    parse_articles
+    parse_articles,
+    search_pubmed,
 )
 
 
 class RetrievalAgent:
 
-    def retrieve(
-        self,
-        search_queries: List[str],
-        max_results: int = 10
-    ):
+    def retrieve(self, queries: List[str], max_results: int = 30) -> Tuple[List[Dict], List[Dict]]:
+        """
+        Return (papers, search log).
 
-        all_pmids = set()
+        Raises PubMedError when every search failed, so that "PubMed is down"
+        never looks like "no papers exist".
+        """
+        pmids, log, last_error = {}, [], None
 
-        for query in search_queries:
-
+        for query in queries:
             try:
+                found = search_pubmed(query, max_results)
+                pmids.update(dict.fromkeys(found))
+                log.append({"query": query, "result": f"{len(found)} papers"})
+            except PubMedError as error:
+                last_error = error
+                log.append({"query": query, "result": str(error)})
 
-                pmids = search_pubmed(
-                    query=query,
-                    max_results=max_results
-                )
+        if last_error and not pmids:
+            raise last_error
 
-                all_pmids.update(pmids)
-
-            except Exception:
-
-                continue
-
-        if not all_pmids:
-            return []
-
-        root = fetch_articles(list(all_pmids))
-        papers = parse_articles(root)
-        return papers
+        return (parse_articles(fetch_articles(list(pmids))) if pmids else []), log

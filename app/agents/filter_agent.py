@@ -11,32 +11,19 @@ Project: BioResearch AI
 class FilterAgent:
 
     def filter(self, papers):
+        """Return (usable papers, retracted papers)."""
 
-        filtered = []
-
-        seen = set()
+        usable, retracted, seen = [], [], set()
 
         for paper in papers:
 
-            pmid = paper.get("pmid")
-
-            if pmid in seen:
+            if paper["pmid"] in seen:
                 continue
+            seen.add(paper["pmid"])
 
-            seen.add(pmid)
+            if paper["retracted"]:
+                retracted.append(paper)
+            elif paper["title"] and len(paper["abstract"]) >= 100:
+                usable.append(paper)
 
-            title = paper.get("title", "")
-            abstract = paper.get("abstract", "")
-
-            if title == "":
-                continue
-
-            if abstract == "":
-                continue
-
-            if len(abstract) < 100:
-                continue
-
-            filtered.append(paper)
-
-        return filtered
+        return usable, retracted

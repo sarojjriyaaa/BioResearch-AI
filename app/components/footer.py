@@ -9,7 +9,7 @@ def render_footer():
         """
 🧬 BioResearch AI
 
-Powered by PubMed • Gemini • FAISS • Sentence Transformers
+Powered by PubMed • FAISS • Sentence Transformers
 
 Created by Riya Saroj
 """

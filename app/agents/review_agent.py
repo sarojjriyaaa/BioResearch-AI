@@ -7,34 +7,33 @@ Author: Riya Saroj
 Project: BioResearch AI
 """
 
-import os
-from dotenv import load_dotenv
-
+from services.citation_service import check_citations, format_reference
 from services.rag_service import (
-    configure_gemini,
-    generate_literature_review
+    ReviewError,
+    generate_literature_review,
+    summarize_without_ai,
 )
-
-load_dotenv()
 
 
 class ReviewAgent:
 
-    def __init__(self):
-
-        api_key = os.getenv("OPENROUTER_API_KEY")
-
-        if not api_key:
-            raise ValueError(
-                "OPENROUTER_API_KEY not found in environment variables."
-            )
-
-        self.client = configure_gemini(api_key)
-
     def review(self, query, papers):
 
-        return generate_literature_review(
-            self.client,
-            query,
-            papers
+        try:
+            text, source = generate_literature_review(query, papers)
+            problem = ""
+        except ReviewError as error:
+            text, source, problem = summarize_without_ai(papers), "", str(error)
+
+        text, cited, unknown = check_citations(text, papers)
+        references = "\n".join(
+            f"{i}. {format_reference(paper)}" for i, paper in enumerate(papers, start=1)
         )
+
+        return {
+            "text": f"{text}\n\n## References\n\n{references}",
+            "source": source,
+            "problem": problem,
+            "cited": cited,
+            "unknown": unknown,
+        }
