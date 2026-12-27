@@ -46,7 +46,7 @@ Put these in a `.env` file locally, or in **Settings > Secrets** on Streamlit Cl
 | Name | Purpose |
 |---|---|
 | `GEMINI_API_KEY` | Writes the review. Used first when set. |
-| `GEMINI_MODEL` | Default `gemini-3.7-flash` |
+| `GEMINI_MODEL` | Default: `gemini-3.5-flash-lite`, then `gemini-3.6-flash` |
 | `OPENROUTER_API_KEY` | Backup writer |
 | `OPENROUTER_MODEL` | Default `openrouter/free` |
 | `NCBI_API_KEY` | Raises the PubMed limit from 3 to 10 requests per second |

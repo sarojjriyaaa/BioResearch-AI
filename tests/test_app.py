@@ -44,6 +44,7 @@ def reply(status=200, text="", data=None):
     response = requests.Response()
     response.status_code = status
     response._content = (json.dumps(data) if data is not None else text).encode()
+    response._content_consumed = True
     return response
 
 
@@ -116,9 +117,21 @@ def test_providers_fall_back(offline, monkeypatch):
         rag_service.generate_literature_review("q", papers())
     monkeypatch.setenv("OPENROUTER_API_KEY", "x")
     monkeypatch.setenv("GEMINI_API_KEY", "x")  # the stub has no Gemini reply, so it fails
-    assert rag_service.generate_literature_review("q", papers())[1] == "OpenRouter"
+    assert rag_service.generate_literature_review("q", papers())[1].startswith("OpenRouter")
     offline["openrouter"] = 402
     with pytest.raises(rag_service.ReviewError, match="no credits left"):
+        rag_service.generate_literature_review("q", papers())
+
+
+def test_keep_alive_bytes_cannot_hang_the_app(monkeypatch):
+    clock = iter(range(0, 10_000, 10))
+    monkeypatch.setattr(rag_service, "time", SimpleNamespace(monotonic=lambda: next(clock)))
+    endless = reply()
+    endless.iter_content = lambda chunk_size: iter(lambda: b" ", None)
+    endless.close = lambda: None
+    monkeypatch.setattr(requests, "post", lambda *a, **k: endless)
+    monkeypatch.setenv("OPENROUTER_API_KEY", "x")
+    with pytest.raises(rag_service.ReviewError, match="no answer within"):
         rag_service.generate_literature_review("q", papers())
 
 

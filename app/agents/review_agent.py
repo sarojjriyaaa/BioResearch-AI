@@ -17,10 +17,10 @@ from services.rag_service import (
 
 class ReviewAgent:
 
-    def review(self, query, papers):
+    def review(self, query, papers, progress=print):
 
         try:
-            text, source = generate_literature_review(query, papers)
+            text, source = generate_literature_review(query, papers, progress)
             problem = ""
         except ReviewError as error:
             text, source, problem = summarize_without_ai(papers), "", str(error)

@@ -36,7 +36,7 @@ class AgentOrchestrator:
         report(f"Ranked {len(usable)} usable abstracts by meaning")
 
         # No papers means no review: a model must never fill that gap.
-        review = ReviewAgent().review(query, ranked) if ranked else None
+        review = ReviewAgent().review(query, ranked, report) if ranked else None
         if review:
             report(f"Review written by {review['source']}" if review["source"] else "AI writer unavailable")
 

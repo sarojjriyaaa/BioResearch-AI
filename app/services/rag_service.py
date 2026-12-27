@@ -5,7 +5,7 @@ Literature review generation with Gemini or OpenRouter.
 
 Environment variables (set at least one key):
     GEMINI_API_KEY       used first when present
-    GEMINI_MODEL         default gemini-3.7-flash
+    GEMINI_MODEL         default: each of GEMINI_MODELS in turn
     OPENROUTER_API_KEY   used when Gemini is missing or fails
     OPENROUTER_MODEL     default openrouter/free
 
@@ -13,14 +13,19 @@ Author: Riya Saroj
 Project: BioResearch AI
 """
 
+import json
 import os
 import re
+import time
 from typing import Dict, List, Tuple
 
 import requests
 
 GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/models/{}:generateContent"
 OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions"
+
+GEMINI_MODELS = ["gemini-3.5-flash-lite", "gemini-3.6-flash"]  # fastest first
+TIME_LIMIT = 45  # seconds per model
 
 PROMPT = """You are a careful biomedical scientist writing a short literature review.
 
@@ -70,34 +75,59 @@ def build_context(papers: List[Dict]) -> str:
     )
 
 
-def _ask_gemini(prompt: str) -> str:
-    response = requests.post(
-        GEMINI_URL.format(os.getenv("GEMINI_MODEL") or "gemini-3.7-flash"),
-        headers={"x-goog-api-key": os.environ["GEMINI_API_KEY"]},
-        json={"contents": [{"parts": [{"text": prompt}]}]},
-        timeout=60,
+def _post(url: str, headers: Dict, body: Dict) -> Dict:
+    """
+    POST with a limit on the total time.
+
+    requests' own timeout restarts whenever a byte arrives, and OpenRouter
+    sends keep-alive bytes, so without this a slow model can hang the app.
+    """
+    deadline = time.monotonic() + TIME_LIMIT
+    with requests.post(url, headers=headers, json=body, timeout=TIME_LIMIT, stream=True) as response:
+        response.raise_for_status()
+        data = b""
+        for chunk in response.iter_content(chunk_size=None):
+            data += chunk
+            if time.monotonic() > deadline:
+                raise requests.exceptions.Timeout()
+    return json.loads(data)
+
+
+def _ask_gemini(prompt: str, model: str) -> str:
+    reply = _post(
+        GEMINI_URL.format(model),
+        {"x-goog-api-key": os.environ["GEMINI_API_KEY"].strip()},
+        {"contents": [{"parts": [{"text": prompt}]}]},
     )
-    response.raise_for_status()
-    parts = response.json()["candidates"][0]["content"]["parts"]
+    parts = reply["candidates"][0]["content"]["parts"]
     return "".join(part.get("text", "") for part in parts if not part.get("thought"))
 
 
-def _ask_openrouter(prompt: str) -> str:
-    response = requests.post(
+def _ask_openrouter(prompt: str, model: str) -> str:
+    reply = _post(
         OPENROUTER_URL,
-        headers={"Authorization": f"Bearer {os.environ['OPENROUTER_API_KEY']}"},
-        json={
-            "model": os.getenv("OPENROUTER_MODEL") or "openrouter/free",
-            "messages": [{"role": "user", "content": prompt}],
-            "temperature": 0.2,
-        },
-        timeout=60,
+        {"Authorization": f"Bearer {os.environ['OPENROUTER_API_KEY'].strip()}"},
+        {"model": model, "messages": [{"role": "user", "content": prompt}], "temperature": 0.2},
     )
-    response.raise_for_status()
-    return response.json()["choices"][0]["message"]["content"] or ""
+    return reply["choices"][0]["message"]["content"] or ""
+
+
+def _attempts() -> List[Tuple]:
+    """(provider, function, model) in the order to try them."""
+    providers = available_providers()
+    attempts = []
+    if "Gemini" in providers:
+        chosen = os.getenv("GEMINI_MODEL")
+        models = [chosen] if chosen else GEMINI_MODELS
+        attempts += [("Gemini", _ask_gemini, model) for model in models]
+    if "OpenRouter" in providers:
+        attempts.append(("OpenRouter", _ask_openrouter, os.getenv("OPENROUTER_MODEL") or "openrouter/free"))
+    return attempts
 
 
 def _explain(error: Exception) -> str:
+    if isinstance(error, requests.exceptions.Timeout):
+        return f"no answer within {TIME_LIMIT} seconds"
     status = getattr(getattr(error, "response", None), "status_code", None)
     return {
         400: "the request or API key was rejected",
@@ -106,22 +136,24 @@ def _explain(error: Exception) -> str:
         403: "the API key is not allowed to use this model",
         404: "the model name was not found",
         429: "the usage limit was reached",
+        503: "the model is overloaded",
     }.get(status, f"HTTP {status}" if status else type(error).__name__)
 
 
-def generate_literature_review(query: str, papers: List[Dict]) -> Tuple[str, str]:
-    """Return (review text, provider name). Tries each configured provider."""
+def generate_literature_review(query: str, papers: List[Dict], progress=print) -> Tuple[str, str]:
+    """Return (review text, writer name). Tries each configured model in turn."""
     prompt = PROMPT.format(query=query, context=build_context(papers))
     problems = []
-    for provider in available_providers():
-        ask = _ask_gemini if provider == "Gemini" else _ask_openrouter
+    for provider, ask, model in _attempts():
         try:
-            text = ask(prompt).strip()
+            text = ask(prompt, model).strip()
             if text:
-                return text, provider
-            problems.append(f"{provider}: empty reply")
+                return text, f"{provider} ({model})"
+            problem = "empty reply"
         except (requests.exceptions.RequestException, KeyError, IndexError, TypeError, ValueError) as error:
-            problems.append(f"{provider}: {_explain(error)}")
+            problem = _explain(error)
+        problems.append(f"{provider} {model}: {problem}")
+        progress(problems[-1])
     raise ReviewError("; ".join(problems) or "no API key is set")
 
 
