@@ -1,6 +1,8 @@
-# 🧬 BioResearch AI
+<img src="app/assets/logo.svg" width="72" alt="">
 
-Ask a biomedical question and get a short literature review in which every cited PMID is checked against the papers that were actually retrieved.
+# BioResearch AI
+
+Find papers, check any line, and understand what you read. Made for students and researchers in biology and medicine.
 
 **Live demo:** https://bioresearch-ai.streamlit.app/
 
@@ -9,22 +11,27 @@ Ask a biomedical question and get a short literature review in which every cited
 
 ## What it does
 
-1. **Plans** three PubMed searches: general, strong evidence (trials and meta-analyses), and reviews
-2. **Retrieves** papers by relevance, within NCBI's rate limits
-3. **Filters** out duplicates, papers without abstracts, and retracted papers
-4. **Ranks** abstracts by meaning with sentence embeddings and FAISS
-5. **Reviews** them with Gemini or OpenRouter, using only the retrieved abstracts
-6. **Checks** every cited PMID and flags any that was not retrieved
+**Review a question.** Searches PubMed, leaves out retracted papers, ranks abstracts by meaning with FAISS, drafts a short review and checks every cited PMID. Exports to Markdown, CSV and RIS (Zotero, Mendeley, EndNote).
 
-You also get an evidence table with study types, and exports to Markdown, CSV and RIS (Zotero, Mendeley, EndNote).
+**Find a line.** Paste one line. The app looks for the same words in Europe PMC (abstracts and free full-text papers), then finds abstracts on PubMed that say something similar, and notes whether each one agrees or disagrees.
 
-If no AI model is available, the app shows the authors' own conclusions instead of failing.
+**Read a paper.** Open a PMID or upload a PDF.
+- Highlights the problem, people studied, treatment, method, outcome, result and conclusion, with a simple note on each
+- Lists what to check before you cite the paper
+- Explains any word or line
+- Answers questions from the abstract, or from the whole paper when it is free in PubMed Central or you upload the PDF
+- Explains in simple English, Hindi, Hinglish and seven other Indian languages
+- Saves your notes as a file
+
+Highlights and quotes are shown only if the words really are in the paper.
 
 ## Limits
 
-- It reads abstracts, not full papers.
-- The citation check proves that a paper was retrieved, not that it supports the sentence. Open the paper to confirm.
-- It is a fast starting point, not a systematic review, and not medical advice.
+- Reviews and highlights are written from abstracts. Only questions can use the whole paper.
+- The checks prove that a paper or quote exists, not that the AI understood it correctly. Open the paper to confirm.
+- "Find a line" is not a plagiarism checker. It cannot see papers behind a paywall.
+- It is a starting point, not a systematic review, and not medical advice.
+- Text you enter and PDFs you upload are sent to the AI service. Do not use confidential material.
 
 ## Run it
 

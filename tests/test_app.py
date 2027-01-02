@@ -15,7 +15,11 @@ sys.path.insert(0, str(APP))
 from agents.planner_agent import ResearchPlannerAgent
 from agents.retrieval_agent import RetrievalAgent
 from services import embedding_service, pubmed_service, rag_service
+from agents.line_agent import LineAgent, fragments, keyword_queries
+from agents.reader_agent import ReaderAgent
+from services import europepmc_service, fulltext_service
 from services.citation_service import check_citations, to_ris
+from services.highlight_service import locate, split_sections, to_html
 
 ABSTRACT = "Metformin was compared with placebo in women with PCOS over six months of follow-up. " * 2
 
@@ -29,7 +33,8 @@ def article(pmid, title="Metformin and <i>DNMT1</i> in PCOS", types=("Journal Ar
       <AbstractText Label="CONCLUSIONS">Ovulation rose with CO<sub>2</sub> control.</AbstractText></Abstract>
       <AuthorList><Author><LastName>Rao</LastName><ForeName>Asha</ForeName></Author></AuthorList>
       <PublicationTypeList>{types}</PublicationTypeList></Article>{extra}</MedlineCitation>
-      <PubmedData><ArticleIdList><ArticleId IdType="doi">10.1/{pmid}</ArticleId></ArticleIdList></PubmedData>
+      <PubmedData><ArticleIdList><ArticleId IdType="doi">10.1/{pmid}</ArticleId>
+      <ArticleId IdType="pmc">PMC{pmid}</ArticleId></ArticleIdList></PubmedData>
       </PubmedArticle>"""
 
 
@@ -38,6 +43,15 @@ XML = "<PubmedArticleSet>" + "".join([
     article("30000002", types=("Review", "Meta-Analysis")),
     article("30000003", types=("Retracted Publication",)),
 ]) + "</PubmedArticleSet>"
+
+
+PMC = """<pmc-articleset><article><body>
+  <sec><title>Methods</title><p>Patients were treated at <italic>two</italic> hospitals.</p>
+    <sec><title>Statistics</title><p>We planned for 212 women to give a power of eighty percent.</p></sec></sec>
+  <sec><title>Results</title><p>Ovulation was seen in 64 of 104 women who took metformin.</p>
+    <table-wrap><label>Table 1</label><caption><p>Baseline values of both groups</p></caption>
+    <table><tr><td>Age</td><td>27.4</td></tr></table></table-wrap></sec>
+</body></article></pmc-articleset>"""
 
 
 def reply(status=200, text="", data=None):
@@ -54,7 +68,8 @@ def offline(monkeypatch):
         monkeypatch.delenv(name, raising=False)
     monkeypatch.setattr(pubmed_service, "time", SimpleNamespace(sleep=lambda s: None, monotonic=lambda: 0.0))
     model = SimpleNamespace(encode=lambda texts, **k: np.random.default_rng(0).random((len(texts), 8)))
-    monkeypatch.setattr("agents.ranking_agent.load_embedding_model", lambda: model)
+    for module in ("ranking_agent", "line_agent", "reader_agent"):
+        monkeypatch.setattr(f"agents.{module}.load_embedding_model", lambda: model)
     state = {"pubmed": 200, "openrouter": 200, "calls": 0,
              "answer": "Ovulation rose (PMID: 30000001, 99999999)."}
 
@@ -63,11 +78,21 @@ def offline(monkeypatch):
         if "esearch" in url:
             return reply(state["pubmed"], data={"esearchresult": {"idlist": state.get(
                 "ids", ["30000001", "30000002", "30000003"])}})
+        if "efetch" in url and kwargs["data"]["db"] == "pmc":
+            return reply(text=state.get("pmc", PMC))
         if "efetch" in url:
             return reply(text=XML)
         return reply(state["openrouter"], data={"choices": [{"message": {"content": state["answer"]}}]})
 
+    def get(url, params=None, **kwargs):
+        state["phrases"] = state.get("phrases", []) + [params["query"] if params else url]
+        if "fullTextXML" in url:
+            return reply(text=PMC)
+        hits = state.get("epmc", [])
+        return reply(state.get("epmc_status", 200), data={"hitCount": len(hits), "resultList": {"result": hits}})
+
     monkeypatch.setattr(requests, "post", post)
+    monkeypatch.setattr(requests, "get", get)
     return state
 
 
@@ -138,6 +163,138 @@ def test_keep_alive_bytes_cannot_hang_the_app(monkeypatch):
 def test_ris_export():
     ris = to_ris(papers()[:1])
     assert ris.startswith("TY  - JOUR") and "DO  - 10.1/30000001" in ris
+
+
+def as_json(offline, monkeypatch, data):
+    monkeypatch.setenv("OPENROUTER_API_KEY", "x")
+    offline["answer"] = "```json\n" + json.dumps(data) + "\n```"
+
+
+def test_quotes_must_really_be_in_the_text():
+    text = "Ovulation rate (OR = 0.48, p = 0.01) was lower; pregnancy rate was not."
+    assert text[slice(*locate("ovulation  rate (OR=0.48, p=0.01) WAS lower", text))].endswith("lower")
+    assert locate("ovulation rate was higher", text) is None
+    assert locate("rate was no", text) is None  # no half words
+    assert locate("...", text) is None
+
+
+def test_highlights_are_escaped_and_do_not_overlap():
+    marked = to_html("Risk <b>p<0.05</b> fell & rose", [
+        {"label": "Result", "quote": "p<0.05"}, {"label": "Method", "quote": "0.05</b> fell"}])
+    assert "<b>p" not in marked and "&lt;b&gt;" in marked and "&amp;" in marked
+    assert marked.count("<mark") == 1
+
+
+def test_sections_are_used_without_ai():
+    labels = [h["label"] for h in split_sections("BACKGROUND: A b. METHODS: C d. RESULTS: E f. CONCLUSIONS: G h.")]
+    assert labels == ["Problem", "Method", "Result", "Conclusion"]
+    assert ReaderAgent().explain(papers()[0])["highlights"][-1]["label"] == "Conclusion"
+
+
+def test_explanation_drops_invented_quotes(offline, monkeypatch):
+    as_json(offline, monkeypatch, {"summary": "S", "before_citing": ["Small group", 5], "highlights": [
+        {"label": "Result", "quote": "Ovulation rose", "note": "More eggs"},
+        {"label": "Result", "quote": "Everyone was cured", "note": "x"},
+        {"label": "Nonsense", "quote": "Ovulation rose", "note": "x"}, "junk"]})
+    explained = ReaderAgent().explain(papers()[0])
+    assert [h["quote"] for h in explained["highlights"]] == ["Ovulation rose"]
+    assert explained["before_citing"] == ["Small group"] and not explained["problem"]
+
+
+def test_answers_need_a_real_quote_and_say_where(offline, monkeypatch):
+    passages = fulltext_service.from_pmc("PMC123")
+    assert {"Methods", "Methods: Statistics", "Results", "Table 1"} <= {p["where"] for p in passages}
+    as_json(offline, monkeypatch, {"in_text": True, "answer": "212", "quotes": ["212 women to give a power"]})
+    answer = ReaderAgent().ask(papers()[0], "How many?", [], passages)
+    assert answer["in_text"] and answer["quotes"][0]["where"] == "Methods: Statistics"
+    assert not ReaderAgent().ask(papers()[0], "How many?", [])["in_text"]  # not in the abstract
+
+
+def test_closed_full_text_and_bad_pdf_are_explained(offline):
+    offline["pmc"] = "<pmc-articleset><article><front/></article></pmc-articleset>"
+    with pytest.raises(fulltext_service.FullTextError, match="upload the PDF"):
+        fulltext_service.from_pmc("PMC123")
+    with pytest.raises(fulltext_service.FullTextError, match="could not be read"):
+        fulltext_service.from_pdf(b"not a pdf")
+
+
+def test_bad_json_moves_to_the_next_model(offline, monkeypatch):
+    monkeypatch.setenv("OPENROUTER_API_KEY", "x")
+    offline["answer"] = "Sorry, here is some text"
+    assert "expected form" in ReaderAgent().explain(papers()[0])["problem"]
+
+
+LINE = "Metformin was compared with placebo in women with PCOS over six months of follow-up."
+
+
+def test_line_search_loosens_the_query():
+    queries = keyword_queries("Metformin alone compared with placebo increases the ovulation rate in women with PCOS")
+    assert len(queries) > 2 and all("PCOS" in q for q in queries)
+    assert len(queries[0].split()) > len(queries[-1].split()) == 2
+    assert fragments("too short to split") == [] and len(fragments(LINE)) == 3
+
+
+def test_line_found_word_for_word(offline):
+    offline["epmc"] = [{"id": "1", "source": "MED", "pmid": "1", "pmcid": "PMC9", "title": "T <i>x</i>", "pubYear": "2020"}]
+    found = LineAgent().find('Patients were treated at "two" hospitals')
+    assert offline["phrases"][0] == '"Patients were treated at two hospitals"'
+    assert found["exact_count"] == 1 and found["exact"][0]["title"] == "T x"
+    assert "two hospitals" in found["exact"][0]["context"]
+
+
+def test_similar_lines_get_a_relation(offline, monkeypatch):
+    as_json(offline, monkeypatch, {"notes": [{"n": 1, "relation": "Disagrees", "note": "Opposite"},
+                                             {"n": 2, "relation": "Made up", "note": "x"}]})
+    found = LineAgent().find(LINE)
+    assert found["exact"] == [] and len(offline["phrases"]) == 4  # the line and three parts
+    assert found["similar"][0]["relation"] == "Disagrees" and found["similar"][0]["note"] == "Opposite"
+    assert found["similar"][1]["relation"] == ""
+
+
+def test_europe_pmc_outage_does_not_look_like_no_match(offline):
+    offline["epmc_status"] = 503
+    found = LineAgent().find(LINE)
+    assert "did not run" in found["exact_problem"] and found["similar"]
+
+
+def open_mode(number):
+    import streamlit as st
+    from streamlit.testing.v1 import AppTest
+    from components.reader_tab import MODES
+    st.cache_resource.clear()
+    app = AppTest.from_file(str(APP / "streamlit_app.py"), default_timeout=60).run()
+    return app.radio(key="mode").set_value(MODES[number]).run()
+
+
+def press(app, label):
+    next(b for b in app.button if b.label == label).click().run()
+    assert not app.exception, app.exception
+    return app
+
+
+def test_from_line_to_reader_to_full_paper(offline, monkeypatch):
+    app = open_mode(1)
+    app.text_area[0].set_value(LINE)
+    press(app, "Find this line")
+    assert "No paper in Europe PMC" in app.success[0].value
+    press(app, "Read with AI")
+    assert app.radio(key="mode").value.endswith("Read a paper")
+    press(app, "Read the full paper")
+    as_json(offline, monkeypatch, {"in_text": True, "answer": "64 of 104", "quotes": ["64 of 104 women"],
+                                   "meaning": "A plain meaning"})
+    app.text_input[2].set_value("How many ovulated?")
+    press(app, "Ask")
+    assert any("64 of 104 women" in m.value and "Results" in m.value for m in app.markdown)
+    app.text_input[1].set_value("odds ratio")
+    press(app, "Explain")
+    assert any("A plain meaning" in m.value for m in app.markdown)
+
+
+def test_reader_rejects_nonsense(offline):
+    app = open_mode(2)
+    app.text_input[0].set_value("hello")
+    press(app, "Open paper")
+    assert "PMID" in app.warning[0].value
 
 
 def run_app(question):

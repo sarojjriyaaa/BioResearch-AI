@@ -1,19 +1,21 @@
+import base64
+from pathlib import Path
+
 import streamlit as st
+
+LOGO = Path(__file__).parent.parent / "assets" / "logo.svg"
 
 
 def render_header():
 
-    st.markdown(
-        """
+    logo = base64.b64encode(LOGO.read_bytes()).decode()
+
+    st.html(f"""
 <div class="hero">
-
-<h1>🧬 BioResearch AI Platform</h1>
-
-<p>
-AI-powered Biomedical Literature Discovery & Evidence-based Research Assistant
-</p>
-
+<img src="data:image/svg+xml;base64,{logo}" alt="">
+<div>
+<h1>BioResearch AI</h1>
+<p>Find papers, check any line, and understand what you read</p>
 </div>
-""",
-        unsafe_allow_html=True
-    )
+</div>
+""")

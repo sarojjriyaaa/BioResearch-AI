@@ -155,10 +155,12 @@ def extract_paper(pubmed_article: ET.Element) -> Dict:
         if name and name not in authors:
             authors.append(name)
 
-    doi = ""
+    doi = pmcid = ""
     for item in pubmed_article.findall("PubmedData/ArticleIdList/ArticleId"):
         if item.get("IdType") == "doi":
             doi = _text(item)
+        elif item.get("IdType") == "pmc":
+            pmcid = _text(item)
 
     types = [_text(t) for t in article.findall("PublicationTypeList/PublicationType")]
     retracted = "Retracted Publication" in types or any(
@@ -175,6 +177,7 @@ def extract_paper(pubmed_article: ET.Element) -> Dict:
         "year": year.group() if year else "",
         "authors": authors,
         "doi": doi,
+        "pmcid": pmcid,
         "study_type": _study_type(types),
         "retracted": retracted,
     }

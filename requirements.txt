@@ -1,5 +1,6 @@
-streamlit>=1.44
+streamlit>=1.69
 requests
+pypdf
 python-dotenv
 pandas
 numpy

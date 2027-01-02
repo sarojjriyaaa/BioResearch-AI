@@ -128,6 +128,8 @@ def _attempts() -> List[Tuple]:
 def _explain(error: Exception) -> str:
     if isinstance(error, requests.exceptions.Timeout):
         return f"no answer within {TIME_LIMIT} seconds"
+    if isinstance(error, ValueError) and not isinstance(error, requests.exceptions.RequestException):
+        return "the reply was not in the expected form"
     status = getattr(getattr(error, "response", None), "status_code", None)
     return {
         400: "the request or API key was rejected",
@@ -140,21 +142,38 @@ def _explain(error: Exception) -> str:
     }.get(status, f"HTTP {status}" if status else type(error).__name__)
 
 
-def generate_literature_review(query: str, papers: List[Dict], progress=print) -> Tuple[str, str]:
-    """Return (review text, writer name). Tries each configured model in turn."""
-    prompt = PROMPT.format(query=query, context=build_context(papers))
+def ask_ai(prompt: str, progress=print, parse=str) -> Tuple[object, str]:
+    """
+    Return (parsed reply, writer name). Tries each configured model in turn.
+
+    parse turns the reply text into the wanted form and raises ValueError if
+    it cannot, in which case the next model is tried.
+    """
     problems = []
     for provider, ask, model in _attempts():
         try:
             text = ask(prompt, model).strip()
             if text:
-                return text, f"{provider} ({model})"
+                return parse(text), f"{provider} ({model})"
             problem = "empty reply"
-        except (requests.exceptions.RequestException, KeyError, IndexError, TypeError, ValueError) as error:
+        except (requests.exceptions.RequestException, KeyError, IndexError, TypeError, ValueError, AttributeError) as error:
             problem = _explain(error)
         problems.append(f"{provider} {model}: {problem}")
         progress(problems[-1])
     raise ReviewError("; ".join(problems) or "no API key is set")
+
+
+def read_json(text: str) -> Dict:
+    """The JSON object in a reply, with or without a code fence around it."""
+    data = json.loads(text[text.index("{"):text.rindex("}") + 1], strict=False)
+    if not isinstance(data, dict):
+        raise ValueError("expected a JSON object")
+    return data
+
+
+def generate_literature_review(query: str, papers: List[Dict], progress=print) -> Tuple[str, str]:
+    """Return (review text, writer name)."""
+    return ask_ai(PROMPT.format(query=query, context=build_context(papers)), progress)
 
 
 def summarize_without_ai(papers: List[Dict]) -> str:

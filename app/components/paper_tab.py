@@ -9,6 +9,7 @@ Project: BioResearch AI
 
 import streamlit as st
 
+from components.reader_tab import open_paper
 from services.citation_service import pubmed_url
 
 
@@ -31,5 +32,6 @@ def render_papers(papers):
                 f"{paper['journal']} · {paper['year']} · {paper['study_type']} · "
                 f"[PMID {paper['pmid']}]({pubmed_url(paper['pmid'])})"
             )
+            st.button("Read with AI", key=f"read_{paper['pmid']}", on_click=open_paper, args=(paper,))
             st.write(", ".join(paper["authors"]))
             st.write(paper["abstract"])

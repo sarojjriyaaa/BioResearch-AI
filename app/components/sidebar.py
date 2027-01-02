@@ -7,18 +7,18 @@ def render_sidebar():
 
     with st.sidebar:
 
-        st.title("🧬 BioResearch AI")
+        st.title("BioResearch AI")
         st.caption("Biomedical literature reviews with checkable citations")
 
         st.divider()
 
         st.markdown(
-            "**How it works**\n\n"
-            "1. Searches PubMed\n"
-            "2. Removes duplicates and retracted papers\n"
-            "3. Ranks abstracts by meaning (FAISS)\n"
-            "4. Drafts a review from those abstracts\n"
-            "5. Checks every cited PMID"
+            "**Review a question**  \nFinds papers on PubMed, leaves out retracted ones, "
+            "drafts a short review and checks every cited PMID.\n\n"
+            "**Find a line**  \nShows whether a line is already published, "
+            "and which papers say something similar.\n\n"
+            "**Read a paper**  \nHighlights the key parts of an abstract, explains them "
+            "in simple English or an Indian language, and answers questions about the whole paper when it is free or you upload it."
         )
 
         st.divider()
@@ -30,5 +30,5 @@ def render_sidebar():
             st.warning("No AI key is set. You will see the authors' own conclusions instead.")
 
         st.caption(
-            "Reads abstracts, not full papers. For research and study, not medical advice."
+            "Reviews are written from abstracts. For research and study, not medical advice."
         )
