@@ -10,7 +10,7 @@ Project: AbstractMate
 import streamlit as st
 
 from agents.line_agent import LineAgent
-from components.navigation import GUIDES, MODES, guide, on_this_page
+from components.navigation import GUIDES, MODES, anchor, guide
 from components.reader_tab import open_paper
 from services.citation_service import pubmed_url
 from services.europepmc_service import words_of
@@ -71,7 +71,7 @@ def _show_similar(matches):
             st.button("Read with AI", key=f"line_{paper['pmid']}", on_click=open_paper, args=(paper,))
 
 
-def render_line_finder(cache):
+def render_line_finder(cache, menu):
 
     example = guide(MODES[1], opened="line_result" not in st.session_state)
     if example:
@@ -102,9 +102,10 @@ def render_line_finder(cache):
     if not result:
         return
 
-    on_this_page([
+    menu.show([
         (f"Word for word ({result['exact_count']})", "word-for-word"),
         (f"Similar meaning ({len(result['similar'])})", "similar-meaning"),
+        ("What this cannot see", "limits"),
     ])
 
     st.subheader("Word for word", anchor="word-for-word")
@@ -135,6 +136,7 @@ def render_line_finder(cache):
     else:
         st.info("No similar sentence was found in the PubMed abstracts that were searched.")
 
+    anchor("limits")
     st.caption(
         "This is not a plagiarism checker. It covers abstracts and free full-text papers only, "
         "so a line that is not found here may still have been published."

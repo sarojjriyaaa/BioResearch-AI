@@ -20,7 +20,7 @@ Find papers, check any line, and understand what you read. Made for students and
 - Highlights the problem, people studied, treatment, method, outcome, result and conclusion, with a simple note on each
 - Lists what to check before you cite the paper
 - Explains any word or line
-- Answers questions from the abstract, or from the whole paper when it is free in PubMed Central or you add it yourself
+- Answers questions from the whole paper when it is free in PubMed Central or you add it, and otherwise from the abstract
 - Explains in simple English, Hindi, Hinglish and seven other Indian languages
 - Saves your notes as a file
 

@@ -9,9 +9,18 @@ Project: AbstractMate
 
 import streamlit as st
 
+from components.navigation import anchor
 from components.reader_tab import notes_html, open_paper
 from services.citation_service import pubmed_url
 from services.highlight_service import LABELS, legend, to_html
+
+
+def paper_sections(papers):
+    """(name, anchor) for each paper."""
+    return [
+        (f"{i}. {p['title'][:55].rstrip()}{'…' if len(p['title']) > 55 else ''}", f"paper-{i}")
+        for i, p in enumerate(papers, start=1)
+    ]
 
 
 def render_evidence(evidence):
@@ -32,6 +41,7 @@ def render_papers(papers, highlights):
 
     for i, paper in enumerate(papers, start=1):
 
+        anchor(f"paper-{i}")
         with st.expander(f"{i}. {paper['title']}"):
 
             st.caption(

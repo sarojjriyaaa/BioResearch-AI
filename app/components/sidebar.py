@@ -4,23 +4,13 @@ from services.rag_service import available_providers
 
 
 def render_sidebar():
+    """Returns the place for the "On this page" menu."""
 
     with st.sidebar:
 
         st.title("AbstractMate")
-        st.caption("Biomedical literature reviews with checkable citations")
-
-        st.divider()
-
-        st.markdown(
-            "**Review a question**  \nFinds papers on PubMed, leaves out retracted ones, "
-            "drafts a short review and checks every cited PMID.\n\n"
-            "**Find a line**  \nShows whether a line is already published, "
-            "and which papers say something similar.\n\n"
-            "**Read a paper**  \nUpload a PDF, paste the text or enter a PMID. Gives an easy "
-            "summary, highlights the key parts and answers your questions, in simple English "
-            "or an Indian language."
-        )
+        with st.container(key="side_menu"):
+            menu = st.empty()
 
         st.divider()
 
@@ -33,3 +23,5 @@ def render_sidebar():
         st.caption(
             "Reviews are written from abstracts. For research and study, not medical advice."
         )
+
+    return menu

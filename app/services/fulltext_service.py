@@ -10,8 +10,9 @@ Project: AbstractMate
 
 import io
 import re
+import unicodedata
 import xml.etree.ElementTree as ET
-from typing import Dict, List
+from typing import Dict, List, Optional
 
 from pypdf import PdfReader
 from pypdf.errors import PyPdfError
@@ -116,6 +117,28 @@ def from_text(text: str) -> List[Dict]:
             number += 1
             passages.extend(_split(block, where or f"Paragraph {number}"))
     return passages or [{"where": "Text", "text": text.strip()}]
+
+
+def _letters(text: str) -> str:
+    """Letters and digits only. PDFs break words and lines in odd places, and add reference numbers."""
+    text = re.sub(r"\[\d+(?:\s*[-–,]\s*\d+)*\]", "", unicodedata.normalize("NFKC", text))
+    return re.sub(r"[\W_]+", "", text).lower()
+
+
+def find_quote(quote: str, passages: List[Dict]) -> Optional[str]:
+    """Where the quote is in the paper, even when it runs over two passages. None when it is not there."""
+    wanted = _letters(quote)
+    if len(wanted) < 8:
+        return None
+    parts = [_letters(p["text"]) for p in passages]
+    place = "".join(parts).find(wanted)
+    if place < 0:
+        return None
+    for passage, part in zip(passages, parts):
+        if place < len(part):
+            return passage["where"]
+        place -= len(part)
+    return None
 
 
 def whole_text(passages: List[Dict], limit: int = 100_000) -> str:

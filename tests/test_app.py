@@ -295,7 +295,7 @@ def test_from_line_to_reader_to_full_paper(offline, monkeypatch):
     assert "No paper in Europe PMC" in app.success[0].value
     press(app, "Read with AI")
     assert app.radio(key="mode").value.endswith("Read a paper")
-    press(app, "Read the full paper")
+    press(app, "Get an easy summary of the full paper")
     as_json(offline, monkeypatch, {"in_text": True, "answer": "64 of 104", "quotes": ["64 of 104 women"],
                                    "meaning": "A plain meaning"})
     next(t for t in app.text_input if t.label == "Your question").set_value("How many ovulated?")
@@ -332,6 +332,21 @@ def test_examples_run_in_every_tool(offline, monkeypatch):
 def test_summary_leaves_out_the_reference_list():
     parts = [{"where": "Results", "text": "Finding. " * 50}, {"where": "Page 9", "text": "References 1. Smith"}]
     assert "Smith" not in fulltext_service.whole_text(parts)
+
+
+def test_quotes_are_found_in_messy_pdf_text():
+    passages = [{"where": "Page 1", "text": "The drug showed ef\ufb01 cacy in treat- ment [3, 4] of"},
+                {"where": "Page 2", "text": "older adults."}]
+    assert fulltext_service.find_quote("efficacy in treatment of older adults", passages) == "Page 1"
+    assert fulltext_service.find_quote("efficacy in young adults", passages) is None
+
+
+def test_menu_follows_the_open_result_page(offline, monkeypatch):
+    app = run_app("metformin PCOS")
+    menu = [b.label for b in app.sidebar.button]
+    assert len(menu) == 4 and menu[3] == "📊 Analytics"
+    app.sidebar.button[3].click().run()
+    assert not app.exception and app.session_state.result_page == "📊 Analytics"
 
 
 def test_reader_rejects_nonsense(offline):

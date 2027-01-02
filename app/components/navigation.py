@@ -1,12 +1,13 @@
 """
 navigation.py
 
-Choosing a tool, and the "On this page" bar.
+Choosing a tool, and the "On this page" menu.
 
 Author: Riya Saroj
 Project: AbstractMate
 """
 
+import html
 import re
 
 import streamlit as st
@@ -20,17 +21,69 @@ CAPTIONS = [
 ]
 
 
+def anchor(name):
+    """A place on the page that a link in the menu can go to."""
+    st.html(f'<span class="anchor" id="{name}"></span>')
+
+
 def choose_tool():
+    anchor("top")
     with st.container(key="tools"):
         return st.radio(
             "Choose a tool", MODES, key="mode", horizontal=True, captions=CAPTIONS, label_visibility="collapsed",
         )
 
 
-def on_this_page(sections):
-    """A bar of links that stays at the top while the page scrolls. sections: [(name, anchor)]"""
-    with st.container(key="on_this_page"):
-        st.markdown("**On this page** " + " ".join(f"[{name}](#{anchor})" for name, anchor in sections))
+def _links(sections):
+    return "".join(f'<a href="#{html.escape(target)}">{html.escape(name)}</a>' for name, target in sections)
+
+
+def _open_page(key, label):
+    st.session_state[key] = label
+    st.session_state.jump = st.session_state.get("jump", 0) + 1
+
+
+class Menu:
+    """
+    The "On this page" menu.
+
+    It is in the sidebar, and also in a bar at the top, because the sidebar is
+    closed on phones. Neither moves when the page scrolls (see styles.css).
+    """
+
+    def __init__(self, side):
+        self.side = side
+        with st.container(key="on_this_page"):
+            self.bar = st.empty()
+        self.show([])
+
+    def show(self, sections, pages=(), key=""):
+        """sections: [(name, anchor)]. pages: labels of the result tabs, whose state is in session_state[key]."""
+        start = [("↑ Choose a tool", "top"), ("How it works", "guide"), ("Start here", "start")]
+        with self.side.container():
+            st.markdown("**On this page**")
+            st.html(f"<nav>{_links(start)}</nav>")
+            if pages:
+                current = st.session_state.get(key) or pages[0]
+                for number, label in enumerate(pages):
+                    st.button(label, key=f"page_{number}", on_click=_open_page, args=(key, label), width="stretch",
+                              type="primary" if label == current else "secondary")
+                    if label == current and sections:
+                        st.html(f'<nav class="inner">{_links(sections)}</nav>')
+            elif sections:
+                st.html(f"<nav>{_links(sections)}</nav>")
+        self.bar.html(f"<nav>{_links([('↑ Top', 'top')] + list(sections or start[1:]))}</nav>")
+
+
+def jump_to_results():
+    """After a page is picked in the menu, show it from its beginning."""
+    if "jump" in st.session_state:
+        st.html(
+            f"<script>/* {st.session_state.pop('jump')} */"
+            "[150, 900].forEach(wait => setTimeout("
+            "() => document.getElementById('results')?.scrollIntoView(), wait))</script>",
+            unsafe_allow_javascript=True,
+        )
 
 
 def headings_of(text):
@@ -75,9 +128,11 @@ def _start_example(mode):
 def guide(mode, opened):
     """How to use this tool, with an example. Returns True when the example should run now."""
     info = GUIDES[mode]
+    anchor("guide")
     with st.expander("New here? See how it works", expanded=opened):
         st.markdown("\n".join(f"{n}. {step}" for n, step in enumerate(info["steps"], start=1)))
         st.markdown(f"**You get:** {info['get']}")
         st.markdown(f"**Example:** {info['example']}")
         st.button("Try this example", on_click=_start_example, args=(mode,))
+    anchor("start")
     return st.session_state.pop("run_example", None) == mode

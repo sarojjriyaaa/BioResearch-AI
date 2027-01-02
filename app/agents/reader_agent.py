@@ -12,7 +12,7 @@ import json
 from typing import Dict, List, Optional
 
 from services.embedding_service import load_embedding_model
-from services.fulltext_service import choose_passages, whole_text
+from services.fulltext_service import choose_passages, find_quote, whole_text
 from services.highlight_service import LABELS, locate, split_sections
 from services.rag_service import ReviewError, ask_ai, read_json
 
@@ -109,8 +109,13 @@ Reply with JSON only, in this form:
 Rules:
 - Answer in at most 150 words, for a first-year student. Explain your reasoning when it helps.
 - Give 1 to 3 short quotes that support the answer, copied word for word from the text, in its own language.
-- If the text does not answer the question, set in_text to false, say what is missing, give no quotes, and say
-  where in the paper to look.
+- If the text does not say it directly but you can work it out, do that. Start with "The paper does not say this
+  directly, but", give your reasoning, and quote the facts that you used. For example, for limits or strength of
+  evidence, look at the study type, the number and kind of people or samples, the comparison, how long it lasted,
+  and what was not significant or not reported.
+- Only if the text has nothing that helps, set in_text to false, give no quotes, and say in one or two sentences
+  what you can tell the student from general knowledge.
+- Never call the text "provided text" and never mention missing sections.
 - You may explain general terms, but say when something is general knowledge and not from the paper.
 - Do not give personal medical advice. Say that a doctor should answer that.
 
@@ -215,7 +220,7 @@ class ReaderAgent:
                 if not isinstance(h, dict) or h.get("label") not in LABELS:
                     continue
                 quote = _clean(h.get("quote"), 1000)
-                where = next((p["where"] for p in passages if locate(quote, p["text"])), None)
+                where = find_quote(quote, passages)
                 if where:
                     highlights.append({"label": h["label"], "quote": quote, "note": _clean(h.get("note")), "where": where})
             title = _clean(data.get("title"), 400)
@@ -270,16 +275,21 @@ class ReaderAgent:
         if passages:
             # The last question helps with follow-ups such as "and in the control group?"
             topic = " ".join([h["question"] for h in history[-1:]] + [question])
-            sources += choose_passages(topic, passages, load_embedding_model() if len(passages) > 14 else None)
+            # Most papers fit in one prompt. Only a very long one is cut down to the closest passages.
+            if sum(len(p["text"]) for p in passages) > 150_000:
+                passages = choose_passages(topic, passages, load_embedding_model(), limit=90)
+            sources.append({"where": "", "text": whole_text(passages, 150_000)})
 
         prompt = ASK.format(
-            scope="the parts of the full paper that best match the question" if passages else "the abstract only",
+            scope="the full paper, where [names in brackets] are section names or page numbers" if passages else "the abstract only",
             title=paper["title"],
-            text="\n\n".join(f"[{s['where']}]\n{s['text']}" for s in sources),
+            text="\n\n".join(f"[{s['where']}]\n{s['text']}" if s["where"] else s["text"] for s in sources),
             history=json.dumps([{"q": h["question"], "a": h["answer"]} for h in history[-4:]], ensure_ascii=False),
             question=question,
             language=_language_rule(language),
         )
+
+        places = ([sources[0]] if paper["abstract"] else []) + (passages or [])
 
         def parse(text):
             data = read_json(text)
@@ -288,7 +298,7 @@ class ReaderAgent:
                 raise ValueError("no answer")
             quotes = []
             for quote in map(_clean, _items(data.get("quotes"))):
-                where = next((s["where"] for s in sources if locate(quote, s["text"])), None)
+                where = find_quote(quote, places)
                 if where:
                     quotes.append({"text": quote, "where": where})
             return {

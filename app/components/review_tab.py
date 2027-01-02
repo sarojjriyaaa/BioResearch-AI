@@ -1,12 +1,9 @@
 import streamlit as st
 
-from components.navigation import headings_of, on_this_page
 from services.highlight_service import legend
 
 
 def show_review(review):
-
-    on_this_page(headings_of(review["text"]))
 
     if review["problem"]:
         st.warning(

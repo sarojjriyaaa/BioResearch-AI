@@ -18,7 +18,7 @@ st.set_page_config(
     page_title="AbstractMate",
     page_icon=str(Path(__file__).parent / "assets" / "logo.svg"),
     layout="wide",
-    initial_sidebar_state="auto"  # open on computers, closed on phones,
+    initial_sidebar_state="auto",  # open on computers, closed on phones
 )
 
 load_dotenv()
@@ -28,13 +28,13 @@ css = (Path(__file__).parent / "assets" / "styles.css").read_text()
 st.markdown(f"<style>{css}</style>", unsafe_allow_html=True)
 
 from agents.orchestrator import AgentOrchestrator
-from components.analytics import render_analytics
+from components.analytics import analytics_sections, render_analytics
 from components.footer import render_footer
 from components.header import render_header
 from components.line_tab import render_line_finder
 from components.metrics import render_metrics
-from components.navigation import GUIDES, MODES, choose_tool, guide
-from components.paper_tab import render_evidence, render_papers
+from components.navigation import GUIDES, MODES, Menu, anchor, choose_tool, guide, headings_of, jump_to_results
+from components.paper_tab import paper_sections, render_evidence, render_papers
 from components.reader_tab import render_reader
 from components.review_tab import show_review
 from components.sidebar import render_sidebar
@@ -71,7 +71,7 @@ def analyze(query, top_k):
     return result
 
 
-render_sidebar()
+menu_place = render_sidebar()
 render_header()
 
 
@@ -103,7 +103,8 @@ def render_review():
     if submitted or example:
 
         query = query.strip()
-        st.session_state.pop("result", None)
+        for key in ("result", "result_page"):
+            st.session_state.pop(key, None)
 
         if not query:
             st.warning("Please enter a research question.")
@@ -121,7 +122,7 @@ def render_review():
 
     if result:
 
-        st.subheader(result["query"])
+        st.subheader(result["query"], anchor="search-summary")
 
         if not result["papers"]:
             st.info("PubMed returned no usable papers for this question. Try fewer or broader terms.")
@@ -134,17 +135,24 @@ def render_review():
                     + ", ".join(p["pmid"] for p in result["retracted"])
                 )
 
-            review_tab, evidence_tab, papers_tab, analytics_tab = st.tabs(
-                [
-                    "📖 Review",
-                    f"🧾 Evidence table ({len(result['evidence'])})",
-                    f"📚 Papers ({len(result['papers'])})",
-                    "📊 Analytics",
-                ]
-            )
+            pages = {
+                "📖 Review": headings_of(result["review"]["text"]) + [("Download review", "get-review")],
+                f"🧾 Evidence table ({len(result['evidence'])})": [
+                    ("Compare the papers", "table"), ("Download table", "get-table")],
+                f"📚 Papers ({len(result['papers'])})":
+                    paper_sections(result["papers"]) + [("Download citations", "get-citations")],
+                "📊 Analytics": analytics_sections(result["visuals"]),
+            }
+            anchor("results")
+            jump_to_results()
+            tabs = st.tabs(list(pages), key="result_page", on_change="rerun")
+            review_tab, evidence_tab, papers_tab, analytics_tab = tabs
+            current = next((name for name, tab in zip(pages, tabs) if tab.open), "📖 Review")
+            menu.show(pages[current], list(pages), "result_page")
 
             with review_tab:
                 show_review(result["review"])
+                anchor("get-review")
                 st.download_button(
                     "Download review (.md)",
                     f"# {result['query']}\n\n{result['review']['text']}\n",
@@ -153,8 +161,10 @@ def render_review():
                 )
 
             with evidence_tab:
+                anchor("table")
                 st.caption("The reviewed papers side by side. Scroll right for the authors' conclusions.")
                 render_evidence(result["evidence"])
+                anchor("get-table")
                 st.download_button(
                     "Download table (.csv)",
                     pd.DataFrame(result["evidence"]).to_csv(index=False).encode("utf-8-sig"),
@@ -164,6 +174,7 @@ def render_review():
 
             with papers_tab:
                 render_papers(result["papers"], result["highlights"])
+                anchor("get-citations")
                 st.download_button(
                     "Download citations for Zotero or Mendeley (.ris)",
                     to_ris(result["papers"]),
@@ -183,12 +194,13 @@ def render_review():
 # ----------------------------
 
 mode = choose_tool()
+menu = Menu(menu_place)
 
 if mode == MODES[0]:
     render_review()
 elif mode == MODES[1]:
-    render_line_finder(result_cache())
+    render_line_finder(result_cache(), menu)
 else:
-    render_reader(result_cache())
+    render_reader(result_cache(), menu)
 
 render_footer()

@@ -15,7 +15,7 @@ import re
 import streamlit as st
 
 from agents.reader_agent import LANGUAGES, ReaderAgent
-from components.navigation import MODES, guide, on_this_page
+from components.navigation import MODES, guide
 from services.citation_service import format_reference, pubmed_url
 from services.fulltext_service import FullTextError, from_pdf, from_pmc, from_text
 from services.highlight_service import LABELS, to_html
@@ -42,7 +42,7 @@ def notes_html(highlights):
 
 def _set_paper(paper):
     if st.session_state.get("reader", {}).get("pmid") != paper["pmid"]:
-        for key in ("reader_chat", "reader_meanings", "reader_full"):
+        for key in ("reader_chat", "reader_meanings", "reader_full", "reader_text"):
             st.session_state.pop(key, None)
     st.session_state.reader = paper
 
@@ -214,7 +214,8 @@ def _show_meanings(paper, language):
             try:
                 with st.spinner("Looking it up..."):
                     meanings.append(ReaderAgent().meaning(
-                        paper, words.strip(), st.session_state.get("reader_full"), language))
+                        paper, words.strip(),
+                        st.session_state.get("reader_full") or st.session_state.get("reader_text"), language))
             except ReviewError as error:
                 st.warning(f"The AI could not answer ({error}). Please try again in a minute.")
 
@@ -228,6 +229,16 @@ def _show_meanings(paper, language):
                 st.write(f"Example: {item['example']}")
 
 
+def _free_text(paper):
+    """The full text of a free paper, fetched once when the first question is asked."""
+    if paper["pmcid"] and "reader_text" not in st.session_state:
+        try:
+            st.session_state.reader_text = from_pmc(paper["pmcid"])
+        except (FullTextError, PubMedError):
+            st.session_state.reader_text = None
+    return st.session_state.get("reader_text")
+
+
 def _show_chat(paper, language):
 
     full = st.session_state.get("reader_full")
@@ -236,8 +247,8 @@ def _show_chat(paper, language):
     if full:
         st.caption("📖 The AI can search the whole paper for your answer.")
     elif paper["pmcid"]:
-        st.caption("The AI is reading the abstract only. This paper is free, so it can read all of it.")
-        if st.button("Read the full paper"):
+        st.caption("📖 This paper is free, so the AI reads all of it to answer your questions.")
+        if st.button("Get an easy summary of the full paper"):
             try:
                 with st.spinner("Getting the full paper..."):
                     st.session_state.reader_full = from_pmc(paper["pmcid"])
@@ -274,7 +285,9 @@ def _show_chat(paper, language):
     elif asked:
         try:
             with st.spinner("Checking the paper..."):
-                chat.append(ReaderAgent().ask(paper, asked, chat, full, language))
+                text = full or _free_text(paper)
+                answer = ReaderAgent().ask(paper, asked, chat, text, language)
+                chat.append({**answer, "read": "the full paper" if text else "the abstract only"})
         except ReviewError as error:
             st.warning(f"The AI could not answer ({error}). Please try again in a minute.")
 
@@ -283,11 +296,12 @@ def _show_chat(paper, language):
             st.write(turn["question"])
         with st.chat_message("assistant"):
             st.write(turn["answer"])
-            if turn["in_text"]:
-                for quote in turn["quotes"]:
-                    st.markdown(f"> {quote['text']}\n>\n> *{quote['where']}*")
-            else:
-                st.caption("⚠️ Not backed by a quote from the text the AI read. Check the paper yourself.")
+            for quote in turn["quotes"]:
+                st.markdown(f"> {quote['text']}\n>\n> *{quote['where']}*")
+            if not turn["quotes"]:
+                st.caption("⚠️ No line from the paper backs this answer, so check it yourself.")
+            if turn["read"] == "the abstract only":
+                st.caption("This answer uses the abstract only. Add the PDF or the full text for a better answer.")
 
 
 def _notes_file(paper, explained, title):
@@ -314,14 +328,14 @@ def _notes_file(paper, explained, title):
     return "\n".join(lines + ["", "Notes written with AI. Check them against the paper."])
 
 
-def render_reader(cache):
+def render_reader(cache, menu):
 
     _choose_paper()
     with st.container(key="reader"):
-        _show_paper(cache)
+        _show_paper(cache, menu)
 
 
-def _show_paper(cache):
+def _show_paper(cache, menu):
 
     paper = st.session_state.get("reader")
     if not paper:
@@ -344,7 +358,6 @@ def _show_paper(cache):
 
     language = st.selectbox("Explain in", LANGUAGES, help="Quotes from the paper stay in its own language.")
 
-    bar = st.container()
     shown, name = None, paper["title"]
     if full:
         shown = _show_summary(full, language, cache)
@@ -364,8 +377,7 @@ def _show_paper(cache):
         if not shown["problem"]:
             sections.append(("Check before you cite", "check"))
     sections += [("Ask a question", "ask"), ("Explain a word", "words"), ("Save notes", "save")]
-    with bar:
-        on_this_page(sections)
+    menu.show(sections)
 
     st.divider()
     _show_chat(paper, language)
