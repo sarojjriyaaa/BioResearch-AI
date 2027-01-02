@@ -4,7 +4,7 @@ navigation.py
 Choosing a tool, and the "On this page" bar.
 
 Author: Riya Saroj
-Project: BioResearch AI
+Project: AbstractMate
 """
 
 import re

@@ -4,7 +4,7 @@ embedding_service.py
 Creates vector embeddings and searches them with FAISS.
 
 Author: Riya Saroj
-Project: BioResearch AI
+Project: AbstractMate
 """
 
 from functools import lru_cache

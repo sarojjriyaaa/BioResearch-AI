@@ -4,7 +4,7 @@ evidence_agent.py
 Builds the evidence table from PubMed's own metadata.
 
 Author: Riya Saroj
-Project: BioResearch AI
+Project: AbstractMate
 """
 
 from typing import Dict, List

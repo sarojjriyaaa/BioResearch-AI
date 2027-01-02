@@ -5,7 +5,7 @@ Explains an abstract, a word or a line in simple language, and answers
 questions about the abstract or the whole paper.
 
 Author: Riya Saroj
-Project: BioResearch AI
+Project: AbstractMate
 """
 
 import json

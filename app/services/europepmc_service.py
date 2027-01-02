@@ -5,7 +5,7 @@ Finds an exact line in Europe PMC, which searches abstracts and the full text
 of free papers. No API key is needed.
 
 Author: Riya Saroj
-Project: BioResearch AI
+Project: AbstractMate
 """
 
 import re

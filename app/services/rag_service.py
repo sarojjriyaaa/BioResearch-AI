@@ -10,7 +10,7 @@ Environment variables (set at least one key):
     OPENROUTER_MODEL     default openrouter/free
 
 Author: Riya Saroj
-Project: BioResearch AI
+Project: AbstractMate
 """
 
 import json

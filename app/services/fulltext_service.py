@@ -5,7 +5,7 @@ Gets the whole paper, from PubMed Central when it is free there, or from a
 PDF that the user uploads, and picks the passages that fit a question.
 
 Author: Riya Saroj
-Project: BioResearch AI
+Project: AbstractMate
 """
 
 import io

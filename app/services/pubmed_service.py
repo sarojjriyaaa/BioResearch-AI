@@ -8,7 +8,7 @@ Optional environment variables:
     NCBI_EMAIL    lets NCBI contact you instead of blocking the app
 
 Author: Riya Saroj
-Project: BioResearch AI
+Project: AbstractMate
 """
 
 import json
@@ -44,7 +44,7 @@ def _wait_for_slot():
 
 
 def _request(endpoint: str, params: Dict) -> requests.Response:
-    params = {**params, "tool": "BioResearchAI"}
+    params = {**params, "tool": "AbstractMate"}
     if os.getenv("NCBI_EMAIL"):
         params["email"] = os.environ["NCBI_EMAIL"]
     if os.getenv("NCBI_API_KEY"):

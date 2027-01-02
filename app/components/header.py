@@ -14,7 +14,7 @@ def render_header():
 <div class="hero">
 <img src="data:image/svg+xml;base64,{logo}" alt="">
 <div>
-<h1>BioResearch AI</h1>
+<h1>AbstractMate</h1>
 <p>Find papers, check any line, and understand what you read</p>
 </div>
 </div>

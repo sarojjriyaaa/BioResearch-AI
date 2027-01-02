@@ -1,7 +1,7 @@
 """
 streamlit_app.py
 
-BioResearch AI
+AbstractMate
 AI-powered Biomedical Research Platform
 
 Author: Riya Saroj
@@ -15,7 +15,7 @@ import streamlit as st
 from dotenv import load_dotenv
 
 st.set_page_config(
-    page_title="BioResearch AI",
+    page_title="AbstractMate",
     page_icon=str(Path(__file__).parent / "assets" / "logo.svg"),
     layout="wide",
     initial_sidebar_state="auto"  # open on computers, closed on phones,

@@ -4,7 +4,7 @@ planner_agent.py
 Turns a research question into PubMed searches.
 
 Author: Riya Saroj
-Project: BioResearch AI
+Project: AbstractMate
 """
 
 import re

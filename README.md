@@ -1,6 +1,6 @@
 <img src="app/assets/logo.svg" width="72" alt="">
 
-# BioResearch AI
+# AbstractMate
 
 Find papers, check any line, and understand what you read. Made for students and researchers in biology and medicine.
 

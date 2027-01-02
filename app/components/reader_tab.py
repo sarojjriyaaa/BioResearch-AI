@@ -5,7 +5,7 @@ Read one paper: highlighted abstract, simple notes, word meanings, and
 questions about the abstract or the whole paper.
 
 Author: Riya Saroj
-Project: BioResearch AI
+Project: AbstractMate
 """
 
 import hashlib

@@ -4,7 +4,7 @@ paper_tab.py
 Displays the evidence table and retrieved research papers.
 
 Author: Riya Saroj
-Project: BioResearch AI
+Project: AbstractMate
 """
 
 import streamlit as st

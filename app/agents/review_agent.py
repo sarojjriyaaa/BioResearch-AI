@@ -4,7 +4,7 @@ review_agent.py
 AI Literature Review Agent
 
 Author: Riya Saroj
-Project: BioResearch AI
+Project: AbstractMate
 """
 
 import html

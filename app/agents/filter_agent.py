@@ -4,7 +4,7 @@ filter_agent.py
 Paper Filtering Agent
 
 Author: Riya Saroj
-Project: BioResearch AI
+Project: AbstractMate
 """
 
 

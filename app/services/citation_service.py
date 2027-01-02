@@ -5,7 +5,7 @@ Checks the PMIDs in a generated review and builds references and exports
 from PubMed metadata, so the language model never writes a reference itself.
 
 Author: Riya Saroj
-Project: BioResearch AI
+Project: AbstractMate
 """
 
 import re

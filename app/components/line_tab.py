@@ -4,7 +4,7 @@ line_tab.py
 Find a line: papers that say the same thing, word for word or in other words.
 
 Author: Riya Saroj
-Project: BioResearch AI
+Project: AbstractMate
 """
 
 import streamlit as st

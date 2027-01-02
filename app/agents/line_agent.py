@@ -4,7 +4,7 @@ line_agent.py
 Finds papers that contain a line word for word, or say something similar.
 
 Author: Riya Saroj
-Project: BioResearch AI
+Project: AbstractMate
 """
 
 import re

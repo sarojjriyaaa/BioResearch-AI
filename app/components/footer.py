@@ -7,7 +7,7 @@ def render_footer():
 
     st.caption(
         """
-🧬 BioResearch AI
+AbstractMate
 
 Powered by PubMed • FAISS • Sentence Transformers
 

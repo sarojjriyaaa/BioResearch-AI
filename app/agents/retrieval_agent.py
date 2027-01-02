@@ -4,7 +4,7 @@ retrieval_agent.py
 Literature Retrieval Agent
 
 Author: Riya Saroj
-Project: BioResearch AI
+Project: AbstractMate
 """
 
 from typing import Dict, List, Tuple

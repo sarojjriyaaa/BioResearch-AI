@@ -4,7 +4,7 @@ orchestrator.py
 Multi-Agent Workflow
 
 Author: Riya Saroj
-Project: BioResearch AI
+Project: AbstractMate
 """
 
 import time

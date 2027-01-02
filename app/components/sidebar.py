@@ -7,7 +7,7 @@ def render_sidebar():
 
     with st.sidebar:
 
-        st.title("BioResearch AI")
+        st.title("AbstractMate")
         st.caption("Biomedical literature reviews with checkable citations")
 
         st.divider()

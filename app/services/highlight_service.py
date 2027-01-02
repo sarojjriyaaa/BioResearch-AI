@@ -5,7 +5,7 @@ Marks quotes inside an abstract. A quote counts only if its words really are
 in the abstract, in that order, so the AI cannot highlight something invented.
 
 Author: Riya Saroj
-Project: BioResearch AI
+Project: AbstractMate
 """
 
 import html

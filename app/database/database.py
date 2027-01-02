@@ -2,7 +2,7 @@
 SQLite Database Configuration
 
 Author: Riya Saroj
-Project: BioResearch AI Platform
+Project: AbstractMate Platform
 """
 
 from sqlalchemy import create_engine
