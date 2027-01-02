@@ -15,19 +15,28 @@ import re
 import streamlit as st
 
 from agents.reader_agent import LANGUAGES, ReaderAgent
+from components.navigation import MODES, on_this_page
 from services.citation_service import format_reference, pubmed_url
 from services.fulltext_service import FullTextError, from_pdf, from_pmc
 from services.highlight_service import LABELS, to_html
 from services.pubmed_service import PubMedError, fetch_articles, parse_articles
 from services.rag_service import ReviewError
 
-MODES = ["🔍 Review a question", "🔎 Find a line", "📄 Read a paper"]
 MAX_QUESTIONS = 20
 STARTERS = [
     "What did they find, in simple words?",
     "How strong is this evidence?",
     "What are the limits of this study?",
 ]
+
+
+def notes_html(highlights):
+    """A row for each highlight that has a note."""
+    return "".join(
+        f'<div class="note"><span class="hl hl-{LABELS.index(h["label"])}">{h["label"]}</span>'
+        f'<p>{html.escape(h["note"])}</p></div>'
+        for h in highlights if h["note"]
+    )
 
 
 def _set_paper(paper):
@@ -115,22 +124,19 @@ def _show_explanation(paper, explained):
             + ("The colours show the abstract's own sections." if explained["highlights"]
                else "Here is the plain abstract.")
         )
+    st.subheader("Abstract", anchor="abstract")
     if explained["summary"]:
         st.info(f"**In simple words:** {explained['summary']}")
 
     st.html(to_html(paper["abstract"], explained["highlights"]))
 
-    notes = [h for h in explained["highlights"] if h["note"]]
+    notes = notes_html(explained["highlights"])
     if notes:
-        st.markdown("#### What each part means")
-        st.html("".join(
-            f'<div class="note"><span class="hl hl-{LABELS.index(h["label"])}">{h["label"]}</span>'
-            f'<p>{html.escape(h["note"])}</p></div>'
-            for h in notes
-        ))
+        st.subheader("What each part means", anchor="notes")
+        st.html(notes)
 
     if not explained["problem"]:
-        st.markdown("#### Check before you cite")
+        st.subheader("Check before you cite", anchor="check")
         for caution in explained["before_citing"]:
             st.markdown(f"- {caution}")
         st.markdown("- These notes come from the abstract only. Confirm the numbers and methods in the full paper.")
@@ -138,7 +144,7 @@ def _show_explanation(paper, explained):
 
 def _show_meanings(paper, language):
 
-    st.markdown("#### Explain a word or line")
+    st.subheader("Explain a word or line", anchor="words")
 
     with st.form("meaning", clear_on_submit=True):
         words = st.text_input("Paste a word or line you don't understand", placeholder="Example: odds ratio", max_chars=400)
@@ -169,7 +175,7 @@ def _show_meanings(paper, language):
 def _show_chat(paper, language):
 
     full = st.session_state.get("reader_full")
-    st.markdown("#### Ask about this paper")
+    st.subheader("Ask about this paper", anchor="ask")
 
     if full:
         st.caption("📖 The AI can search the whole paper for your answer.")
@@ -265,19 +271,29 @@ def render_reader(cache):
 
     language = st.selectbox("Explain in", LANGUAGES, help="Quotes from the paper stay in its own language.")
 
-    explained = None
+    explained, sections = None, []
     if paper["abstract"]:
         explained = _explanation(paper, language, cache)
-        _show_explanation(paper, explained)
+        sections.append(("Abstract", "abstract"))
+        if any(h["note"] for h in explained["highlights"]):
+            sections.append(("Notes", "notes"))
+        if not explained["problem"]:
+            sections.append(("Check before you cite", "check"))
     elif not st.session_state.get("reader_full"):
         st.warning("PubMed has no abstract for this paper. Upload its PDF above, and the AI can read that.")
         return
 
-    st.divider()
+    sections += [("Explain a word", "words"), ("Ask a question", "ask"), ("Save notes", "save")]
+    on_this_page(sections)
+
+    if explained:
+        _show_explanation(paper, explained)
+        st.divider()
     _show_meanings(paper, language)
     st.divider()
     _show_chat(paper, language)
     st.divider()
+    st.subheader("Save your notes", anchor="save")
     st.download_button(
         "Download my notes (.md)", _notes_file(paper, explained), "paper_notes.md", on_click="ignore",
     )

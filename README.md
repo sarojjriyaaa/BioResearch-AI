@@ -11,7 +11,7 @@ Find papers, check any line, and understand what you read. Made for students and
 
 ## What it does
 
-**Review a question.** Searches PubMed, leaves out retracted papers, ranks abstracts by meaning with FAISS, drafts a short review and checks every cited PMID. Exports to Markdown, CSV and RIS (Zotero, Mendeley, EndNote).
+**Review a question.** Searches PubMed, leaves out retracted papers, ranks abstracts by meaning with FAISS, drafts a short review and checks every cited PMID. The key parts are colour-coded in the review and in every abstract. Exports to Markdown, CSV and RIS (Zotero, Mendeley, EndNote).
 
 **Find a line.** Paste one line. The app looks for the same words in Europe PMC (abstracts and free full-text papers), then finds abstracts on PubMed that say something similar, and notes whether each one agrees or disagrees.
 

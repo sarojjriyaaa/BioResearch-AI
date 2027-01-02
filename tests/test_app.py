@@ -19,7 +19,7 @@ from agents.line_agent import LineAgent, fragments, keyword_queries
 from agents.reader_agent import ReaderAgent
 from services import europepmc_service, fulltext_service
 from services.citation_service import check_citations, to_ris
-from services.highlight_service import locate, split_sections, to_html
+from services.highlight_service import locate, read_marks, split_sections, to_html
 
 ABSTRACT = "Metformin was compared with placebo in women with PCOS over six months of follow-up. " * 2
 
@@ -185,6 +185,22 @@ def test_highlights_are_escaped_and_do_not_overlap():
     assert marked.count("<mark") == 1
 
 
+def test_review_marks_become_colours_and_never_leak():
+    plain, coloured, labels = read_marks("A [[Result: rate <b>fell]] with [[treatment: metformin]] and [[Method: broken (PMID: 1).")
+    assert plain == "A rate <b>fell with metformin and broken (PMID: 1)."
+    assert 'title="Result">rate &lt;b&gt;fell</mark>' in coloured and coloured.count("<mark") == 2
+    assert labels == ["Treatment", "Result"]
+
+
+def test_all_abstracts_are_highlighted(offline, monkeypatch):
+    first, second, _ = papers()
+    as_json(offline, monkeypatch, {"papers": [{"pmid": first["pmid"], "highlights": [
+        {"label": "Result", "quote": "Ovulation rose", "note": "Good"}, {"label": "Result", "quote": "invented", "note": "x"}]}]})
+    marks = ReaderAgent().highlight_many([first, second])
+    assert [h["quote"] for h in marks[first["pmid"]]] == ["Ovulation rose"]
+    assert [h["label"] for h in marks[second["pmid"]]] == ["Method", "Conclusion"]  # its own headings
+
+
 def test_sections_are_used_without_ai():
     labels = [h["label"] for h in split_sections("BACKGROUND: A b. METHODS: C d. RESULTS: E f. CONCLUSIONS: G h.")]
     assert labels == ["Problem", "Method", "Result", "Conclusion"]
@@ -260,7 +276,7 @@ def test_europe_pmc_outage_does_not_look_like_no_match(offline):
 def open_mode(number):
     import streamlit as st
     from streamlit.testing.v1 import AppTest
-    from components.reader_tab import MODES
+    from components.navigation import MODES
     st.cache_resource.clear()
     app = AppTest.from_file(str(APP / "streamlit_app.py"), default_timeout=60).run()
     return app.radio(key="mode").set_value(MODES[number]).run()

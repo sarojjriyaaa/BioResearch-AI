@@ -9,8 +9,9 @@ Project: BioResearch AI
 
 import streamlit as st
 
-from components.reader_tab import open_paper
+from components.reader_tab import notes_html, open_paper
 from services.citation_service import pubmed_url
+from services.highlight_service import LABELS, legend, to_html
 
 
 def render_evidence(evidence):
@@ -22,7 +23,12 @@ def render_evidence(evidence):
     )
 
 
-def render_papers(papers):
+def render_papers(papers, highlights):
+
+    used = {h["label"] for marks in highlights.values() for h in marks}
+    st.caption("Open a paper to see its abstract with the key parts marked.")
+    if used:
+        st.html(legend([label for label in LABELS if label in used]))
 
     for i, paper in enumerate(papers, start=1):
 
@@ -34,4 +40,8 @@ def render_papers(papers):
             )
             st.button("Read with AI", key=f"read_{paper['pmid']}", on_click=open_paper, args=(paper,))
             st.write(", ".join(paper["authors"]))
-            st.write(paper["abstract"])
+
+            marks = highlights.get(paper["pmid"], [])
+            st.html(to_html(paper["abstract"], marks))
+            if notes := notes_html(marks):
+                st.html(notes)

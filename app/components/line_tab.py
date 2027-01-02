@@ -10,6 +10,7 @@ Project: BioResearch AI
 import streamlit as st
 
 from agents.line_agent import LineAgent
+from components.navigation import on_this_page
 from components.reader_tab import open_paper
 from services.citation_service import pubmed_url
 from services.europepmc_service import words_of
@@ -96,7 +97,12 @@ def render_line_finder(cache):
     if not result:
         return
 
-    st.markdown("### Word for word")
+    on_this_page([
+        (f"Word for word ({result['exact_count']})", "word-for-word"),
+        (f"Similar meaning ({len(result['similar'])})", "similar-meaning"),
+    ])
+
+    st.subheader("Word for word", anchor="word-for-word")
     if result["exact_problem"]:
         st.warning(result["exact_problem"])
     elif result["exact"]:
@@ -113,7 +119,7 @@ def render_line_finder(cache):
             st.write("These papers share part of it:")
             _show_published(result["partial"], result["line"])
 
-    st.markdown("### Similar meaning")
+    st.subheader("Similar meaning", anchor="similar-meaning")
     if result["note_problem"]:
         st.warning(
             f"The AI notes are unavailable ({result['note_problem']}). "

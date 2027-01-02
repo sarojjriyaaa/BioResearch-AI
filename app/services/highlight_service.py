@@ -14,6 +14,8 @@ from typing import Dict, List, Optional, Tuple
 
 LABELS = ["Problem", "Who was studied", "Treatment", "Method", "Outcome", "Result", "Conclusion"]
 
+_MARK = re.compile(r"\[\[\s*(%s)\s*:\s*([^\[\]]+?)\s*\]\]" % "|".join(LABELS), re.IGNORECASE)
+
 # Section names used in structured abstracts, for when no AI is available.
 SECTIONS = {
     "Problem": "BACKGROUND|OBJECTIVES?|AIMS?|PURPOSE|INTRODUCTION|CONTEXT",
@@ -47,6 +49,37 @@ def split_sections(abstract: str) -> List[Dict]:
         {"label": label, "quote": abstract[start:end].strip(), "note": ""}
         for (_, start, label), end in zip(marks, [m[0] for m in marks[1:]] + [len(abstract)])
     ]
+
+
+def read_marks(text: str) -> Tuple[str, str, List[str]]:
+    """
+    The AI marks phrases in a review as [[Result: some words]].
+
+    Returns (plain text, markdown with coloured phrases, labels used). In the
+    second one everything the AI wrote is escaped, so it is safe to show with
+    HTML turned on.
+    """
+    used = []
+
+    def colour(match):
+        label = match.group(1).capitalize()
+        if label not in used:
+            used.append(label)
+        return f'<mark class="hl hl-{LABELS.index(label)}" title="{label}">{match.group(2)}</mark>'
+
+    def tidy(value):
+        # Remove marks that the AI left unfinished or nested.
+        value = re.sub(r"\[\[\s*(?:%s)\s*:\s*" % "|".join(LABELS), "", value, flags=re.IGNORECASE)
+        return value.replace("[[", "").replace("]]", "")
+
+    return tidy(_MARK.sub(r"\2", text)), tidy(_MARK.sub(colour, html.escape(text, quote=False))), [l for l in LABELS if l in used]
+
+
+def legend(labels: List[str]) -> str:
+    """What each colour means."""
+    return '<div class="legend">' + "".join(
+        f'<span class="hl hl-{LABELS.index(label)}">{label}</span>' for label in labels
+    ) + "</div>"
 
 
 def to_html(text: str, highlights: List[Dict]) -> str:

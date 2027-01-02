@@ -1,7 +1,12 @@
 import streamlit as st
 
+from components.navigation import headings_of, on_this_page
+from services.highlight_service import legend
+
 
 def show_review(review):
+
+    on_this_page(headings_of(review["text"]))
 
     if review["problem"]:
         st.warning(
@@ -21,4 +26,8 @@ def show_review(review):
     else:
         st.warning("The AI cited no papers in this draft, so check every claim yourself.")
 
-    st.markdown(review["text"])
+    if review["labels"]:
+        st.html(legend(review["labels"]))
+
+    st.markdown(review["coloured"], unsafe_allow_html=True)
+

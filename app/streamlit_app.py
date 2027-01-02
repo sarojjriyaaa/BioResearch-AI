@@ -33,8 +33,9 @@ from components.footer import render_footer
 from components.header import render_header
 from components.line_tab import render_line_finder
 from components.metrics import render_metrics
+from components.navigation import MODES, choose_tool
 from components.paper_tab import render_evidence, render_papers
-from components.reader_tab import MODES, render_reader
+from components.reader_tab import render_reader
 from components.review_tab import show_review
 from components.sidebar import render_sidebar
 from services.citation_service import to_ris
@@ -129,7 +130,12 @@ def render_review():
                 )
 
             review_tab, evidence_tab, papers_tab, analytics_tab = st.tabs(
-                ["📖 Review", "🧾 Evidence table", "📚 Papers", "📊 Analytics"]
+                [
+                    "📖 Review",
+                    f"🧾 Evidence table ({len(result['evidence'])})",
+                    f"📚 Papers ({len(result['papers'])})",
+                    "📊 Analytics",
+                ]
             )
 
             with review_tab:
@@ -142,6 +148,7 @@ def render_review():
                 )
 
             with evidence_tab:
+                st.caption("The reviewed papers side by side. Scroll right for the authors' conclusions.")
                 render_evidence(result["evidence"])
                 st.download_button(
                     "Download table (.csv)",
@@ -151,7 +158,7 @@ def render_review():
                 )
 
             with papers_tab:
-                render_papers(result["papers"])
+                render_papers(result["papers"], result["highlights"])
                 st.download_button(
                     "Download citations for Zotero or Mendeley (.ris)",
                     to_ris(result["papers"]),
@@ -170,7 +177,7 @@ def render_review():
 # Choose a tool
 # ----------------------------
 
-mode = st.radio("What do you want to do?", MODES, key="mode", horizontal=True)
+mode = choose_tool()
 
 if mode == MODES[0]:
     render_review()
