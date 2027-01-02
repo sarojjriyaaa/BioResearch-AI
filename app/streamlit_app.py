@@ -33,7 +33,7 @@ from components.footer import render_footer
 from components.header import render_header
 from components.line_tab import render_line_finder
 from components.metrics import render_metrics
-from components.navigation import MODES, choose_tool
+from components.navigation import GUIDES, MODES, choose_tool, guide
 from components.paper_tab import render_evidence, render_papers
 from components.reader_tab import render_reader
 from components.review_tab import show_review
@@ -81,12 +81,17 @@ def render_review():
     # User Input
     # ----------------------------
 
+    example = guide(MODES[0], opened="result" not in st.session_state)
+    if example:
+        st.session_state.question = GUIDES[MODES[0]]["example"]
+
     with st.form("search"):
 
         query = st.text_input(
             "🔍 Research question",
             placeholder="Example: Does metformin improve ovulation in PCOS?",
             max_chars=300,
+            key="question",
         )
         top_k = st.slider("Papers to review", min_value=5, max_value=20, value=8)
         submitted = st.form_submit_button("🚀 Analyze literature", type="primary")
@@ -95,7 +100,7 @@ def render_review():
     # Run Pipeline
     # ----------------------------
 
-    if submitted:
+    if submitted or example:
 
         query = query.strip()
         st.session_state.pop("result", None)

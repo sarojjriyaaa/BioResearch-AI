@@ -98,6 +98,35 @@ def from_pdf(data: bytes) -> List[Dict]:
     return passages
 
 
+HEADINGS = re.compile(
+    r"(?:\d+\.?\s*)?(abstract|summary|introduction|background|(?:materials?|patients) and methods?|methods?|methodology|"
+    r"results?(?: and discussion)?|discussion|limitations|conclusions?)\s*[:.]?", re.IGNORECASE)
+
+
+def from_text(text: str) -> List[Dict]:
+    """Passages of pasted text, named after the paper's headings where there are any."""
+    if len(text.strip()) < 200:
+        raise FullTextError("That is too short to be a paper. Please paste at least the whole abstract.")
+    passages, where, number = [], "", 0
+    for block in re.split(r"\n+", text):
+        block = re.sub(r"\s+", " ", block).strip()
+        if heading := HEADINGS.fullmatch(block):
+            where = heading.group(1).capitalize()
+        elif block:
+            number += 1
+            passages.extend(_split(block, where or f"Paragraph {number}"))
+    return passages or [{"where": "Text", "text": text.strip()}]
+
+
+def whole_text(passages: List[Dict], limit: int = 100_000) -> str:
+    """The paper as one text for a summary, without its reference list."""
+    text = "\n\n".join(f"[{p['where']}]\n{p['text']}" for p in passages)
+    ends = [m.start() for m in re.finditer(r"\b(?:References|REFERENCES|Bibliography|Works Cited)\b", text)]
+    if ends and ends[-1] > len(text) * 0.4:
+        text = text[:ends[-1]]
+    return text[:limit]
+
+
 def choose_passages(question: str, passages: List[Dict], model, limit: int = 14) -> List[Dict]:
     """The passages closest in meaning to the question, in reading order."""
     if len(passages) <= limit:

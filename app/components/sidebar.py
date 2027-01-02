@@ -17,8 +17,9 @@ def render_sidebar():
             "drafts a short review and checks every cited PMID.\n\n"
             "**Find a line**  \nShows whether a line is already published, "
             "and which papers say something similar.\n\n"
-            "**Read a paper**  \nHighlights the key parts of an abstract, explains them "
-            "in simple English or an Indian language, and answers questions about the whole paper when it is free or you upload it."
+            "**Read a paper**  \nUpload a PDF, paste the text or enter a PMID. Gives an easy "
+            "summary, highlights the key parts and answers your questions, in simple English "
+            "or an Indian language."
         )
 
         st.divider()

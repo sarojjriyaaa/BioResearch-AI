@@ -260,3 +260,13 @@ scroll-margin-top:8rem;
 [data-testid="stMarkdownContainer"] mark.hl{
 padding:1px 4px;
 }
+
+.note > div{
+flex:1;
+}
+
+.note p.source{
+font-size:14px;
+opacity:.7;
+margin-top:2px;
+}

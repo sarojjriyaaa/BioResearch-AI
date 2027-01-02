@@ -298,18 +298,47 @@ def test_from_line_to_reader_to_full_paper(offline, monkeypatch):
     press(app, "Read the full paper")
     as_json(offline, monkeypatch, {"in_text": True, "answer": "64 of 104", "quotes": ["64 of 104 women"],
                                    "meaning": "A plain meaning"})
-    app.text_input[2].set_value("How many ovulated?")
+    next(t for t in app.text_input if t.label == "Your question").set_value("How many ovulated?")
     press(app, "Ask")
     assert any("64 of 104 women" in m.value and "Results" in m.value for m in app.markdown)
-    app.text_input[1].set_value("odds ratio")
+    next(t for t in app.text_input if "word or line" in t.label).set_value("odds ratio")
     press(app, "Explain")
     assert any("A plain meaning" in m.value for m in app.markdown)
 
 
+TEXT = "Results\nOvulation was seen in 64 of 104 women who took metformin in this trial. " + "More words here. " * 20
+
+
+def test_pasted_text_gets_an_easy_summary(offline, monkeypatch):
+    app = open_mode(2)
+    app.radio[1].set_value("Paste the text").run()
+    app.text_area[0].set_value("too short")
+    press(app, "Read this paper")
+    assert "too short" in app.error[0].value
+    as_json(offline, monkeypatch, {"title": "Invented title", "summary": "An easy summary", "highlights": [
+        {"label": "Result", "quote": "64 of 104 women", "note": "More than half"}, {"label": "Result", "quote": "made up", "note": "x"}]})
+    app.text_area[0].set_value(TEXT)
+    press(app, "Read this paper")
+    assert app.info[0].value == "An easy summary" and app.subheader[0].value == "Your pasted paper"
+    assert [p["where"] for p in app.session_state.reader_full][0] == "Results"
+
+
+def test_examples_run_in_every_tool(offline, monkeypatch):
+    for mode, key in ((0, "result"), (1, "line_result"), (2, "reader")):
+        app = press(open_mode(mode), "Try this example")
+        assert key in app.session_state, mode
+
+
+def test_summary_leaves_out_the_reference_list():
+    parts = [{"where": "Results", "text": "Finding. " * 50}, {"where": "Page 9", "text": "References 1. Smith"}]
+    assert "Smith" not in fulltext_service.whole_text(parts)
+
+
 def test_reader_rejects_nonsense(offline):
     app = open_mode(2)
+    app.radio[1].set_value("PMID or PubMed link").run()
     app.text_input[0].set_value("hello")
-    press(app, "Open paper")
+    press(app, "Read this paper")
     assert "PMID" in app.warning[0].value
 
 

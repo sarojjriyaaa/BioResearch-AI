@@ -15,23 +15,26 @@ Find papers, check any line, and understand what you read. Made for students and
 
 **Find a line.** Paste one line. The app looks for the same words in Europe PMC (abstracts and free full-text papers), then finds abstracts on PubMed that say something similar, and notes whether each one agrees or disagrees.
 
-**Read a paper.** Open a PMID or upload a PDF.
+**Read a paper.** Upload a PDF, paste the text, or enter a PMID.
+- Gives a short summary in easy language as soon as the full text is loaded
 - Highlights the problem, people studied, treatment, method, outcome, result and conclusion, with a simple note on each
 - Lists what to check before you cite the paper
 - Explains any word or line
-- Answers questions from the abstract, or from the whole paper when it is free in PubMed Central or you upload the PDF
+- Answers questions from the abstract, or from the whole paper when it is free in PubMed Central or you add it yourself
 - Explains in simple English, Hindi, Hinglish and seven other Indian languages
 - Saves your notes as a file
+
+Every tool has a short guide and an example you can run with one click.
 
 Highlights and quotes are shown only if the words really are in the paper.
 
 ## Limits
 
-- Reviews and highlights are written from abstracts. Only questions can use the whole paper.
+- Reviews are written from abstracts. Summaries and answers use the whole paper only when it is free or you add it.
 - The checks prove that a paper or quote exists, not that the AI understood it correctly. Open the paper to confirm.
 - "Find a line" is not a plagiarism checker. It cannot see papers behind a paywall.
 - It is a starting point, not a systematic review, and not medical advice.
-- Text you enter and PDFs you upload are sent to the AI service. Do not use confidential material.
+- Text and PDFs you add are sent to the AI service. Do not use confidential material.
 
 ## Run it
 

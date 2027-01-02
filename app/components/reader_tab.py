@@ -15,14 +15,15 @@ import re
 import streamlit as st
 
 from agents.reader_agent import LANGUAGES, ReaderAgent
-from components.navigation import MODES, on_this_page
+from components.navigation import MODES, guide, on_this_page
 from services.citation_service import format_reference, pubmed_url
-from services.fulltext_service import FullTextError, from_pdf, from_pmc
+from services.fulltext_service import FullTextError, from_pdf, from_pmc, from_text
 from services.highlight_service import LABELS, to_html
 from services.pubmed_service import PubMedError, fetch_articles, parse_articles
 from services.rag_service import ReviewError
 
 MAX_QUESTIONS = 20
+EXAMPLE_PMID = "22808990"
 STARTERS = [
     "What did they find, in simple words?",
     "How strong is this evidence?",
@@ -52,56 +53,109 @@ def open_paper(paper):
     st.session_state.mode = MODES[2]
 
 
-def _read_pdf(upload):
-    """Passages of an uploaded PDF, or None after showing what went wrong."""
+def _own_paper(title, passages):
+    """A paper that the user added, rather than one from PubMed."""
+    content = "".join(p["text"] for p in passages)
+    _set_paper({
+        "pmid": "own-" + hashlib.sha256(content.encode()).hexdigest()[:12],
+        "title": title, "abstract": "", "study_type": "", "year": "", "journal": "", "authors": [],
+        "doi": "", "pmcid": "", "retracted": False, "conclusion": "",
+    })
+    st.session_state.reader_full = passages
+
+
+def _from_pubmed(typed):
+    match = re.fullmatch(
+        r"\s*(?:\S*pubmed\.ncbi\.nlm\.nih\.gov/|\S*/pubmed/|PMID:?\s*)?(\d{1,9})(?:/\S*)?\s*", typed, re.IGNORECASE)
+    if not match:
+        st.warning("Please enter a PMID, such as 22808990, or a PubMed link.")
+        return
     try:
-        with st.spinner("Reading the PDF..."):
-            return from_pdf(upload.getvalue())
-    except FullTextError as error:
-        st.error(str(error))
-        return None
+        with st.spinner("Getting the paper from PubMed..."):
+            papers = parse_articles(fetch_articles([match.group(1)]))
+    except PubMedError as error:
+        st.error(f"{error} Try again in a minute.")
+        return
+    if papers:
+        _set_paper(papers[0])
+    else:
+        st.warning(f"PubMed has no article with PMID {match.group(1)}.")
+
+
+WAYS = ["Upload a PDF", "Paste the text", "PMID or PubMed link"]
 
 
 def _choose_paper():
 
-    with st.form("open_paper"):
-        typed = st.text_input("PMID or PubMed link", placeholder="Example: 22808990", max_chars=200)
-        upload = st.file_uploader("Or upload a paper as a PDF", type="pdf", max_upload_size=25)
-        st.caption("A PDF is read by the AI service. Upload only papers you may share, and nothing confidential.")
-        submitted = st.form_submit_button("Open paper", type="primary")
+    if guide(MODES[2], opened="reader" not in st.session_state):
+        _from_pubmed(EXAMPLE_PMID)
+        return
+
+    way = st.radio("How do you want to add the paper?", WAYS, horizontal=True)
+
+    # Cleared after use, so that an old file is never mixed up with the next paper.
+    with st.form("open_paper", clear_on_submit=True):
+        typed, pasted, upload = "", "", None
+        if way == WAYS[0]:
+            upload = st.file_uploader("The paper as a PDF", type="pdf", max_upload_size=25)
+        elif way == WAYS[1]:
+            pasted = st.text_area(
+                "The paper's text", height=220, max_chars=300_000,
+                placeholder="Paste the whole paper, or only the part you want to understand.")
+        else:
+            typed = st.text_input("PMID or PubMed link", placeholder=f"Example: {EXAMPLE_PMID}", max_chars=200)
+        if way != WAYS[2]:
+            st.caption("The text is sent to the AI service. Use only papers you may share, and nothing confidential.")
+        submitted = st.form_submit_button("Read this paper", type="primary")
 
     if not submitted:
         return
+    try:
+        if upload:
+            with st.spinner("Reading the PDF..."):
+                _own_paper(re.sub(r"\.pdf$", "", upload.name, flags=re.IGNORECASE), from_pdf(upload.getvalue()))
+        elif pasted.strip():
+            _own_paper("Your pasted paper", from_text(pasted))
+        elif typed.strip():
+            _from_pubmed(typed)
+        else:
+            st.warning("Please add a paper first.")
+    except FullTextError as error:
+        st.error(str(error))
 
-    if typed.strip():
-        match = re.fullmatch(
-            r"\s*(?:\S*pubmed\.ncbi\.nlm\.nih\.gov/|\S*/pubmed/|PMID:?\s*)?(\d{1,9})(?:/\S*)?\s*", typed, re.IGNORECASE)
-        if not match:
-            st.warning("Please enter a PMID, such as 22808990, or a PubMed link.")
-            return
+
+def _show_summary(passages, language, cache):
+    """Easy summary of the whole paper. Returns it, or None when the AI is unavailable."""
+
+    content = hashlib.sha256("".join(p["text"] for p in passages).encode()).hexdigest()
+    key = ("summary", content, language)
+    if key not in cache:
         try:
-            with st.spinner("Getting the paper from PubMed..."):
-                papers = parse_articles(fetch_articles([match.group(1)]))
-        except PubMedError as error:
-            st.error(f"{error} Try again in a minute.")
-            return
-        if not papers:
-            st.warning(f"PubMed has no article with PMID {match.group(1)}.")
-            return
-        _set_paper(papers[0])
-        if upload and (passages := _read_pdf(upload)):
-            st.session_state.reader_full = passages
-    elif upload:
-        if passages := _read_pdf(upload):
-            _set_paper({
-                "pmid": "pdf-" + hashlib.sha256(upload.getvalue()).hexdigest()[:12],
-                "title": re.sub(r"\.pdf$", "", upload.name, flags=re.IGNORECASE),
-                "abstract": "", "study_type": "", "year": "", "journal": "", "authors": [],
-                "doi": "", "pmcid": "", "retracted": False, "conclusion": "",
-            })
-            st.session_state.reader_full = passages
-    else:
-        st.warning("Please enter a PMID or upload a PDF.")
+            with st.spinner("Reading the whole paper and writing an easy summary..."):
+                cache[key] = ReaderAgent().summarise(passages, language)
+        except ReviewError as error:
+            st.subheader("Easy summary", anchor="summary")
+            st.warning(f"The AI could not write the summary ({error}). Please try again in a minute.")
+            return None
+    found = cache[key]
+
+    st.subheader("Easy summary", anchor="summary")
+    st.info(found["summary"])
+
+    if found["highlights"]:
+        st.subheader("Key parts of the paper", anchor="parts")
+        st.html("".join(
+            f'<div class="note"><span class="hl hl-{LABELS.index(h["label"])}">{h["label"]}</span>'
+            f'<div><p>{html.escape(h["note"])}</p>'
+            f'<p class="source">“{html.escape(h["quote"])}” {html.escape(h["where"])}</p></div></div>'
+            for h in found["highlights"]
+        ))
+
+    st.subheader("Check before you cite", anchor="check")
+    for caution in found["before_citing"]:
+        st.markdown(f"- {caution}")
+    st.markdown("- The AI can make mistakes. Confirm anything you cite in the paper itself.")
+    return found
 
 
 def _explanation(paper, language, cache):
@@ -145,6 +199,8 @@ def _show_explanation(paper, explained):
 def _show_meanings(paper, language):
 
     st.subheader("Explain a word or line", anchor="words")
+
+    st.caption("Example: paste **odds ratio** or **p = 0.01** to see what it means, and what it means in this paper.")
 
     with st.form("meaning", clear_on_submit=True):
         words = st.text_input("Paste a word or line you don't understand", placeholder="Example: odds ratio", max_chars=400)
@@ -191,8 +247,15 @@ def _show_chat(paper, language):
     else:
         st.caption(
             "The AI is reading the abstract only, because the full paper is not free in PubMed Central. "
-            "If you have the PDF, upload it above together with the PMID."
+            "If you have the PDF, add it here and the AI can use all of it."
         )
+        upload = st.file_uploader("PDF of this paper", type="pdf", max_upload_size=25, key=f"pdf_{paper['pmid']}")
+        if upload:
+            try:
+                st.session_state.reader_full = from_pdf(upload.getvalue())
+                st.rerun()
+            except FullTextError as error:
+                st.error(str(error))
 
     chat = st.session_state.setdefault("reader_chat", [])
     asked = None
@@ -227,9 +290,9 @@ def _show_chat(paper, language):
                 st.caption("⚠️ Not backed by a quote from the text the AI read. Check the paper yourself.")
 
 
-def _notes_file(paper, explained):
+def _notes_file(paper, explained, title):
     """Everything from this reading session, so it is not forgotten."""
-    lines = [f"# {paper['title']}", ""]
+    lines = [f"# {title}", ""]
     if paper["journal"]:
         lines += [format_reference(paper), ""]
     if explained:
@@ -260,7 +323,9 @@ def render_reader(cache):
         st.info("Open a paper above, or click **Read with AI** next to a paper in the other two tools.")
         return
 
-    st.subheader(paper["title"])
+    full = st.session_state.get("reader_full")
+    title = st.empty()
+    title.subheader(paper["title"])
     if paper["journal"]:
         st.caption(
             f"{paper['journal']} · {paper['year']} · {paper['study_type']} · "
@@ -268,32 +333,41 @@ def render_reader(cache):
         )
     if paper["retracted"]:
         st.error("This paper has been retracted. Do not cite it as evidence.")
+    if not paper["abstract"] and not full:
+        st.warning("PubMed has no abstract for this paper. Choose **Upload a PDF** above, and the AI can read that.")
+        return
 
     language = st.selectbox("Explain in", LANGUAGES, help="Quotes from the paper stay in its own language.")
 
-    explained, sections = None, []
-    if paper["abstract"]:
-        explained = _explanation(paper, language, cache)
-        sections.append(("Abstract", "abstract"))
-        if any(h["note"] for h in explained["highlights"]):
-            sections.append(("Notes", "notes"))
-        if not explained["problem"]:
+    bar = st.container()
+    shown, name = None, paper["title"]
+    if full:
+        shown = _show_summary(full, language, cache)
+        if shown and shown["title"] and not paper["journal"]:
+            name = shown["title"]
+            title.subheader(name)
+        sections = [("Easy summary", "summary")]
+        if shown:
+            sections += [("Key parts", "parts")] if shown["highlights"] else []
             sections.append(("Check before you cite", "check"))
-    elif not st.session_state.get("reader_full"):
-        st.warning("PubMed has no abstract for this paper. Upload its PDF above, and the AI can read that.")
-        return
+    else:
+        shown = _explanation(paper, language, cache)
+        _show_explanation(paper, shown)
+        sections = [("Abstract", "abstract")]
+        if any(h["note"] for h in shown["highlights"]):
+            sections.append(("Notes", "notes"))
+        if not shown["problem"]:
+            sections.append(("Check before you cite", "check"))
+    sections += [("Ask a question", "ask"), ("Explain a word", "words"), ("Save notes", "save")]
+    with bar:
+        on_this_page(sections)
 
-    sections += [("Explain a word", "words"), ("Ask a question", "ask"), ("Save notes", "save")]
-    on_this_page(sections)
-
-    if explained:
-        _show_explanation(paper, explained)
-        st.divider()
-    _show_meanings(paper, language)
     st.divider()
     _show_chat(paper, language)
     st.divider()
+    _show_meanings(paper, language)
+    st.divider()
     st.subheader("Save your notes", anchor="save")
     st.download_button(
-        "Download my notes (.md)", _notes_file(paper, explained), "paper_notes.md", on_click="ignore",
+        "Download my notes (.md)", _notes_file(paper, shown, name), "paper_notes.md", on_click="ignore",
     )

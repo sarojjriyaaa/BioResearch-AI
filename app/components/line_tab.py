@@ -10,7 +10,7 @@ Project: AbstractMate
 import streamlit as st
 
 from agents.line_agent import LineAgent
-from components.navigation import on_this_page
+from components.navigation import GUIDES, MODES, guide, on_this_page
 from components.reader_tab import open_paper
 from services.citation_service import pubmed_url
 from services.europepmc_service import words_of
@@ -73,16 +73,21 @@ def _show_similar(matches):
 
 def render_line_finder(cache):
 
+    example = guide(MODES[1], opened="line_result" not in st.session_state)
+    if example:
+        st.session_state.line_text = GUIDES[MODES[1]]["example"]
+
     with st.form("find_line"):
         line = st.text_area(
             "Paste one line",
             placeholder="Example: Metformin alone compared with placebo increases the ovulation rate in women with PCOS.",
             max_chars=400,
+            key="line_text",
         )
         st.caption("Your line is sent to Europe PMC, PubMed and the AI. Do not paste confidential or unpublished results.")
         submitted = st.form_submit_button("Find this line", type="primary")
 
-    if submitted:
+    if submitted or example:
         st.session_state.pop("line_result", None)
         line = " ".join(line.split())
         if len(words_of(line)) < 5:
