@@ -270,3 +270,7 @@ font-size:14px;
 opacity:.7;
 margin-top:2px;
 }
+
+/* While a new paper loads, hide what is left from the previous one. */
+@keyframes hide-old { to { visibility: hidden; opacity: 0; } }
+.st-key-reader [data-stale="true"] { animation: hide-old 0s 0.4s forwards; }

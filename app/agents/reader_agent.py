@@ -36,6 +36,8 @@ Rules for highlights:
   Keep quotes short, and do not let them overlap.
 - Write each note for a first-year student, in at most 25 words. Explain technical terms and what numbers
   such as OR, CI and p mean here.
+- If you explain a p-value, say how rarely a difference this big would appear if there were no real effect.
+  Do not say that it proves the effect or gives the chance that the effect is real.
 
 Rules for before_citing:
 - Give up to 4 cautions that this abstract really shows. Look for: a conclusion that says more than, or something
@@ -66,8 +68,12 @@ Reply with JSON only, in this form:
 Rules:
 - Write for a first-year student. Use everyday words and explain any technical term the first time.
 - Use only what the paper says. If it is not a research paper, say what it is.
-- Use these labels, in English: {labels}. Give each once or twice, and skip any that the paper does not cover.
-- Copy each quote word for word, in at most 30 words. Write each note in at most 30 words, and explain numbers.
+- highlights: use these labels, in English: {labels}. Go through them one by one and give a highlight for every
+  label that the paper covers, usually 5 to 9 highlights in total.
+- Copy each quote word for word from one sentence, without "..." and without joining separate parts. Use at most
+  30 words. Write each note in at most 30 words, and explain numbers.
+- If you explain a p-value, say how rarely a difference this big would appear if there were no real effect.
+  Do not say that it proves the effect or gives the chance that the effect is real.
 - before_citing: up to 4 cautions that this paper really shows, such as limits the authors admit, a small group,
   animal or cell work, or a conclusion that says more than the results. Do not invent problems.
 

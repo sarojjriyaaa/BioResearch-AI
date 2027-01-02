@@ -317,6 +317,11 @@ def _notes_file(paper, explained, title):
 def render_reader(cache):
 
     _choose_paper()
+    with st.container(key="reader"):
+        _show_paper(cache)
+
+
+def _show_paper(cache):
 
     paper = st.session_state.get("reader")
     if not paper:
